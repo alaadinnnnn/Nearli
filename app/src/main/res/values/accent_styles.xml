@@ -1,0 +1,34 @@
+<resources>
+    <style name="AccentLight0" parent=""><item name="android:colorAccent">#28634f</item><item name="android:colorControlActivated">#28634f</item></style>
+    <style name="AccentDark0" parent=""><item name="android:colorAccent">#86a79c</item><item name="android:colorControlActivated">#86a79c</item></style>
+    <style name="AccentLight1" parent=""><item name="android:colorAccent">#215d84</item><item name="android:colorControlActivated">#215d84</item></style>
+    <style name="AccentDark1" parent=""><item name="android:colorAccent">#82a4ba</item><item name="android:colorControlActivated">#82a4ba</item></style>
+    <style name="AccentLight2" parent=""><item name="android:colorAccent">#285f9e</item><item name="android:colorControlActivated">#285f9e</item></style>
+    <style name="AccentDark2" parent=""><item name="android:colorAccent">#86a5c8</item><item name="android:colorControlActivated">#86a5c8</item></style>
+    <style name="AccentLight3" parent=""><item name="android:colorAccent">#454a92</item><item name="android:colorControlActivated">#454a92</item></style>
+    <style name="AccentDark3" parent=""><item name="android:colorAccent">#9699c1</item><item name="android:colorControlActivated">#9699c1</item></style>
+    <style name="AccentLight4" parent=""><item name="android:colorAccent">#6c4391</item><item name="android:colorControlActivated">#6c4391</item></style>
+    <style name="AccentDark4" parent=""><item name="android:colorAccent">#ac95c1</item><item name="android:colorControlActivated">#ac95c1</item></style>
+    <style name="AccentLight5" parent=""><item name="android:colorAccent">#804374</item><item name="android:colorControlActivated">#804374</item></style>
+    <style name="AccentDark5" parent=""><item name="android:colorAccent">#b795b1</item><item name="android:colorControlActivated">#b795b1</item></style>
+    <style name="AccentLight6" parent=""><item name="android:colorAccent">#9a3d62</item><item name="android:colorControlActivated">#9a3d62</item></style>
+    <style name="AccentDark6" parent=""><item name="android:colorAccent">#c692a7</item><item name="android:colorControlActivated">#c692a7</item></style>
+    <style name="AccentLight7" parent=""><item name="android:colorAccent">#9a4637</item><item name="android:colorControlActivated">#9a4637</item></style>
+    <style name="AccentDark7" parent=""><item name="android:colorAccent">#c6978f</item><item name="android:colorControlActivated">#c6978f</item></style>
+    <style name="AccentLight8" parent=""><item name="android:colorAccent">#854d32</item><item name="android:colorControlActivated">#854d32</item></style>
+    <style name="AccentDark8" parent=""><item name="android:colorAccent">#ba9b8c</item><item name="android:colorControlActivated">#ba9b8c</item></style>
+    <style name="AccentLight9" parent=""><item name="android:colorAccent">#775514</item><item name="android:colorControlActivated">#775514</item></style>
+    <style name="AccentDark9" parent=""><item name="android:colorAccent">#b29f7b</item><item name="android:colorControlActivated">#b29f7b</item></style>
+    <style name="AccentLight10" parent=""><item name="android:colorAccent">#546329</item><item name="android:colorControlActivated">#546329</item></style>
+    <style name="AccentDark10" parent=""><item name="android:colorAccent">#9fa787</item><item name="android:colorControlActivated">#9fa787</item></style>
+    <style name="AccentLight11" parent=""><item name="android:colorAccent">#326240</item><item name="android:colorControlActivated">#326240</item></style>
+    <style name="AccentDark11" parent=""><item name="android:colorAccent">#8ca794</item><item name="android:colorControlActivated">#8ca794</item></style>
+    <style name="AccentLight12" parent=""><item name="android:colorAccent">#1b6467</item><item name="android:colorControlActivated">#1b6467</item></style>
+    <style name="AccentDark12" parent=""><item name="android:colorAccent">#7fa8a9</item><item name="android:colorControlActivated">#7fa8a9</item></style>
+    <style name="AccentLight13" parent=""><item name="android:colorAccent">#445c75</item><item name="android:colorControlActivated">#445c75</item></style>
+    <style name="AccentDark13" parent=""><item name="android:colorAccent">#96a3b1</item><item name="android:colorControlActivated">#96a3b1</item></style>
+    <style name="AccentLight14" parent=""><item name="android:colorAccent">#505964</item><item name="android:colorControlActivated">#505964</item></style>
+    <style name="AccentDark14" parent=""><item name="android:colorAccent">#9da2a8</item><item name="android:colorControlActivated">#9da2a8</item></style>
+    <style name="AccentLight15" parent=""><item name="android:colorAccent">#863c55</item><item name="android:colorControlActivated">#863c55</item></style>
+    <style name="AccentDark15" parent=""><item name="android:colorAccent">#bb919f</item><item name="android:colorControlActivated">#bb919f</item></style>
+</resources>

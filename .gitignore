@@ -1,0 +1,6 @@
+.gradle/
+**/build/
+local.properties
+.idea/
+backend/nearli-data.json
+backend/nearli-data.json.tmp

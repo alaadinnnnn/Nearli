@@ -1,0 +1,56 @@
+package com.nearli.app;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+final class Place {
+    static final String[] KEYS={"markets","pharmacies","food","florists","services","hospitals","atms","fuel"};
+    static final String[] LABELS={"Markets","Pharmacies","Restaurants","Florists","Services","Hospitals","ATMs","Fuel stations"};
+    static final String[] GENERIC_NAMES={"Market","Pharmacy","Food and drink","Florist","Service","Hospital or clinic","ATM","Fuel station"};
+    static final String[] DAYS={"Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"};
+    double id,lat,lng,confirmed;
+    String name,category,address,status,osmLink="",hoursText="";
+    boolean osm;
+    JSONArray hours;
+
+    Place(JSONObject o)throws JSONException{
+        id=o.getDouble("id");name=o.getString("name");category=o.getString("category");
+        address=o.optString("address","");lat=o.getDouble("lat");lng=o.getDouble("lng");
+        confirmed=o.optDouble("confirmed",0);status=o.optString("status","unknown");
+        hours=o.optJSONArray("hours");if(hours==null)hours=new JSONArray();
+        osm=o.optBoolean("osm");osmLink=o.optString("osmLink","");hoursText=o.optString("hoursText","");
+    }
+    int categoryIndex(){
+        for(int i=0;i<KEYS.length;i++)if(KEYS[i].equals(category))return i;
+        return 0;
+    }
+    String liveStatus(){
+        return osm||System.currentTimeMillis()/1000.0-confirmed>10800?"unknown":status;
+    }
+    String displayName(){return name;}
+    String displayAddress(){return address.isEmpty()?Words.t("Address not listed"):address;}
+    String statusLabel(){
+        switch(liveStatus()){
+            case "open":return Words.t("Open now");
+            case "closed":return Words.t("Closed");
+            default:return Words.t("Unconfirmed");
+        }
+    }
+    String age(){
+        if(osm)return Words.t("From OpenStreetMap");
+        long mins=Math.max(0,(long)((System.currentTimeMillis()/1000.0-confirmed)/60));
+        return Words.age(mins);
+    }
+    static double distance(double lat1,double lng1,double lat2,double lng2){
+        double r=Math.PI/180,a=Math.sin((lat2-lat1)*r/2),b=Math.sin((lng2-lng1)*r/2);
+        double h=a*a+Math.cos(lat1*r)*Math.cos(lat2*r)*b*b;
+        return 6371*2*Math.atan2(Math.sqrt(Math.max(0,h)),Math.sqrt(Math.max(0,1-h)));
+    }
+    static JSONArray defaultHours(String open,String close){
+        JSONArray a=new JSONArray();
+        try{for(int i=0;i<7;i++)a.put(new JSONObject().put("closed",false).put("open",open).put("close",close));}
+        catch(JSONException ignored){}
+        return a;
+    }
+}

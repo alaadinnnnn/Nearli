@@ -1,0 +1,8 @@
+<resources>
+    <string name="map_tile_metadata" translatable="false">https://tiles.openfreemap.org/planet/latest</string>
+    <string name="map_attribution_label" translatable="false">© OpenStreetMap · OpenFreeMap</string>
+    <string name="map_attribution_url" translatable="false">https://www.openstreetmap.org/copyright</string>
+    <string name="place_data_endpoint" translatable="false">https://overpass-api.de/api/interpreter</string>
+    <string name="valhalla_route_url" translatable="false"></string>
+    <string name="nearli_server_url" translatable="false"></string>
+</resources>
