@@ -19,6 +19,10 @@ final class VectorTile {
         int type, rank;
         Path path;
         float labelX, labelY;
+        float height=10,baseHeight,centerY;
+        boolean hide3d;
+        final RectF bounds=new RectF();
+        final ArrayList<float[]> edges=new ArrayList<>();
     }
     static final class Label {
         String text;
@@ -44,6 +48,12 @@ final class VectorTile {
             throw new IOException("Invalid vector tile");
         }
         int integer() throws IOException {return (int)number();}
+        long fixed(int bytes) throws IOException {
+            if(end-pos<bytes)throw new IOException("Truncated vector value");
+            long value=0;
+            for(int i=0;i<bytes;i++)value|=(long)(data[pos++]&255)<<(8*i);
+            return value;
+        }
         Reader block() throws IOException {
             long len=number();
             if(len<0||len>end-pos)throw new IOException("Invalid vector block");
@@ -113,6 +123,11 @@ final class VectorTile {
         while(r.more()){
             int t=r.integer();
             if((t>>>3)==1&&(t&7)==2)v=r.string();
+            else if((t>>>3)==2&&(t&7)==5)v=Float.toString(Float.intBitsToFloat((int)r.fixed(4)));
+            else if((t>>>3)==3&&(t&7)==1)v=Double.toString(Double.longBitsToDouble(r.fixed(8)));
+            else if((t>>>3)>=4&&(t>>>3)<=7&&(t&7)==0){
+                long n=r.number();v=Long.toString((t>>>3)==6?(n>>>1)^-(n&1):n);
+            }
             else r.skip(t&7);
         }
         return v;
@@ -137,18 +152,36 @@ final class VectorTile {
             if(k>=0&&k<keys.size()&&v>=0&&v<values.size())attrs.put(keys.get(k),values.get(v));
         }
         Feature f=new Feature();f.layer=layer;f.type=type;f.rank=rank;
+        if(layer.equals("building")){
+            float levels=height(attrs,"building:levels",height(attrs,"levels",0));
+            f.height=height(attrs,"render_height",height(attrs,"height",levels>0?levels*3:5));
+            f.baseHeight=Math.min(f.height,height(attrs,"render_min_height",height(attrs,"min_height",0)));
+            String hidden=attrs.getOrDefault("hide_3d","");
+            f.hide3d=hidden.equals("1")||hidden.equals("true");
+        }
         f.kind=attrs.getOrDefault("class","");f.name=attrs.getOrDefault("name","");
         f.arabic=attrs.getOrDefault("name:ar","");f.english=attrs.getOrDefault("name:en","");
         if(f.name.isEmpty())f.name=attrs.getOrDefault("name:latin","");
         Path path=new Path();path.setFillType(Path.FillType.EVEN_ODD);
         int x=0,y=0;boolean started=false;float unit=256f/extent;
+        boolean edges=layer.equals("building")&&type==3;
+        float firstX=0,firstY=0,lastX=0,lastY=0;
         while(geometry.more()){
             int cmd=geometry.integer(),id=cmd&7,count=cmd>>>3;
             if(count==0||count>1000000)throw new IOException("Invalid geometry");
-            if(id==7){for(int i=0;i<count;i++)path.close();continue;}
+            if(id==7){
+                if(edges)f.edges.add(new float[]{lastX,lastY,firstX,firstY});
+                for(int i=0;i<count;i++)path.close();continue;
+            }
             if(id!=1&&id!=2)throw new IOException("Invalid geometry command");
             for(int i=0;i<count;i++){
                 x+=delta(geometry.integer());y+=delta(geometry.integer());
+                if(edges){
+                    float px=x*unit,py=y*unit;
+                    if(id==1){firstX=px;firstY=py;}
+                    else f.edges.add(new float[]{lastX,lastY,px,py});
+                    lastX=px;lastY=py;
+                }
                 if(id==1||!started){path.moveTo(x*unit,y*unit);started=true;}
                 else path.lineTo(x*unit,y*unit);
                 if(type==1){f.labelX=x*unit;f.labelY=y*unit;}
@@ -156,6 +189,7 @@ final class VectorTile {
         }
         if(!started)return null;
         f.path=path;
+        if(edges){path.computeBounds(f.bounds,true);f.centerY=f.bounds.centerY();}
         boolean labelLayer=rank==0;
         if(labelLayer&&type==2){
             PathMeasure measure=new PathMeasure(path,false);float[] point=new float[2];
@@ -165,6 +199,12 @@ final class VectorTile {
             f.labelX=bounds.centerX();f.labelY=bounds.centerY();
         }
         return f;
+    }
+    private static float height(HashMap<String,String> attrs,String key,float fallback){
+        try{
+            float value=Float.parseFloat(attrs.get(key));
+            return Float.isFinite(value)&&value>=0?Math.min(value,300):fallback;
+        }catch(Exception e){return fallback;}
     }
 
     private static boolean is(String s,String... choices){
@@ -180,10 +220,10 @@ final class VectorTile {
         float base=is(kind,"motorway","trunk")?3.8f:is(kind,"primary")?3.1f:
             is(kind,"secondary")?2.6f:is(kind,"tertiary")?2.2f:
             is(kind,"minor","residential","service","street")?1.65f:1.05f;
-        return Math.max(.65f,Math.min(15,base*(float)Math.pow(1.32,Math.max(-4,z-14))));
+        return Math.max(.55f,Math.min(34,base*(float)Math.pow(2,Math.max(-4,z-14))));
     }
     /** Paint geometry in tile space. Widths are specified in screen dp. */
-    void draw(Canvas c,Paint p,float x,float y,float size,float z,boolean dark){
+    void draw(Canvas c,Paint p,float x,float y,float size,float z,boolean dark,boolean extruded){
         float scale=size/256f;if(scale<=0)return;
         c.save();c.clipRect(x,y,x+size,y+size);c.translate(x,y);c.scale(scale,scale);
         for(Feature f:features){
@@ -192,16 +232,17 @@ final class VectorTile {
             switch(f.layer){
                 case "landcover":
                     col=is(f.kind,"wood","forest","grass","grassland","farmland")?
-                        color(dark,0xffdce8d5,0xff293c30):color(dark,0xffe9eadb,0xff303930);break;
+                        color(dark,0xffd6e6cf,0xff30473e):color(dark,0xffe9ece3,0xff2b383b);break;
                 case "landuse":
                     col=is(f.kind,"forest","grass","meadow","recreation_ground","cemetery")?
-                        color(dark,0xffdce8d5,0xff293c30):
-                        is(f.kind,"industrial","commercial","retail")?color(dark,0xffe7ded6,0xff39332e):
-                        color(dark,0xffe9e5dc,0xff333631);break;
-                case "park":col=color(dark,0xffd4e4cf,0xff294132);break;
-                case "water":col=color(dark,0xffb9dce5,0xff253f4b);break;
+                        color(dark,0xffd6e8cd,0xff30473e):
+                        is(f.kind,"industrial","commercial","retail")?color(dark,0xffe8e5de,0xff343b40):
+                        color(dark,0xffeeeee8,0xff303a3e);break;
+                case "park":col=color(dark,0xffcde4c8,0xff304b40);break;
+                case "water":col=color(dark,0xffadd5e9,0xff263f4c);break;
                 case "building":
-                    if(z<13)continue;col=color(dark,0xffd5cbbd,0xff41433d);break;
+                    if(extruded)continue;
+                    if(z<13)continue;col=color(dark,0xffd6d3ca,0xff3d494e);break;
                 case "waterway":
                     stroke(p,color(dark,0xff9ecedc,0xff355b69),1.1f/scale);c.drawPath(f.path,p);continue;
                 case "aeroway":
@@ -217,16 +258,61 @@ final class VectorTile {
             boolean minor=is(f.kind,"minor","residential","service","street","path","track","footway","cycleway");
             if(z<11&&minor)continue;
             float width=roadWidth(f.kind,z);
-            int interior=is(f.kind,"motorway","trunk")?color(dark,0xffe8bb75,0xffa57d48):
-                is(f.kind,"primary")?color(dark,0xfff1d39b,0xff8a724d):
-                is(f.kind,"secondary","tertiary")?color(dark,0xfff8e6bd,0xff71664d):
-                color(dark,0xfffaf7ef,0xff52564f);
-            if(pass==0){stroke(p,color(dark,0xffc9beaa,0xff252a26),(width+1.5f)/scale);}
+            int interior=is(f.kind,"motorway","trunk")?color(dark,0xffe8bb75,0xff80765d):
+                is(f.kind,"primary")?color(dark,0xfff1d39b,0xff6d6c5e):
+                is(f.kind,"secondary","tertiary")?color(dark,0xfff8e6bd,0xff566167):
+                color(dark,0xffffffff,0xff46545b);
+            if(pass==0){stroke(p,color(dark,0xffd3d1c9,0xff242e33),(width+Math.max(.35f,width*.4f))/scale);}
             else stroke(p,interior,width/scale);
             c.drawPath(f.path,p);
         }
         for(Feature f:features)if(f.layer.equals("boundary")&&f.type==2){
             stroke(p,color(dark,0xffb7a9b8,0xff665c69),1f/scale);c.drawPath(f.path,p);
+        }
+        c.restore();
+    }
+    private final Path wallPath=new Path(), shadedWallPath=new Path();
+    private ArrayList<Feature> buildings;
+    private final android.graphics.Rect clip=new android.graphics.Rect();
+    private synchronized void prepareBuildings(){
+        if(buildings!=null)return;
+        buildings=new ArrayList<>();
+        for(Feature f:features)if(f.layer.equals("building")&&!f.hide3d&&!f.edges.isEmpty())buildings.add(f);
+        buildings.sort((a,b)->Float.compare(a.centerY,b.centerY));
+    }
+    boolean hasBuildings(){prepareBuildings();return !buildings.isEmpty();}
+    boolean hasBuildings(float left,float top,float right,float bottom,float liftScale){
+        prepareBuildings();
+        for(Feature f:buildings){
+            if(f.bounds.right>=left&&f.bounds.left<=right&&f.bounds.bottom>=top&&
+                f.bounds.top-f.height*liftScale<=bottom)return true;
+        }
+        return false;
+    }
+    /** Draw polygon walls and roofs above the projected street layer. */
+    synchronized void drawBuildings(Canvas c,Paint p,float x,float y,float size,float pixelsPerMeter,boolean dark){
+        prepareBuildings();
+        float scale=size/256f;
+        if(scale<=0)return;
+        c.save();c.translate(x,y);c.scale(scale,scale);
+        c.getClipBounds(clip);
+        for(Feature f:buildings){
+            float lift=f.height*pixelsPerMeter*.85f/scale;
+            float base=f.baseHeight*pixelsPerMeter*.85f/scale;
+            if(lift<.35f||lift<=base||f.bounds.right<clip.left||f.bounds.left>clip.right||
+                f.bounds.bottom<clip.top||f.bounds.top-lift>clip.bottom)continue;
+            wallPath.reset();shadedWallPath.reset();
+            for(float[] e:f.edges){
+                Path side=e[2]-e[0]>=0?wallPath:shadedWallPath;
+                side.moveTo(e[0],e[1]-base);side.lineTo(e[2],e[3]-base);
+                side.lineTo(e[2],e[3]-lift);side.lineTo(e[0],e[1]-lift);side.close();
+            }
+            fill(p,dark?0xff45565d:0xffc1beb4);c.drawPath(wallPath,p);
+            fill(p,dark?0xff384950:0xffb3b0a7);c.drawPath(shadedWallPath,p);
+            c.save();c.translate(0,-lift);
+            fill(p,dark?0xff596c73:0xffe7e3da);c.drawPath(f.path,p);
+            stroke(p,dark?0xff65777e:0xffd2cfc5,.55f/scale);c.drawPath(f.path,p);
+            c.restore();
         }
         c.restore();
     }

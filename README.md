@@ -2,7 +2,9 @@
 
 The 2.0 map increment and delivery roadmap are described in [the architecture report](docs/architecture-2.md).
 
-Native Android app for finding nearby shops. Open Settings to choose system, light or dark appearance. Tap the UI color row to expand or collapse the 16 interface colors.
+Native Android app for finding nearby shops. Daylight is the default light appearance with blue controls and a perspective map. Open Settings to choose system, light or dark appearance and expand the UI color row for 18 colors. The first launch of the Daylight update applies its defaults once. Later choices are retained.
+
+The map uses OpenStreetMap vector data. The 3D control switches between a flat map and a tilted view. At street zoom levels, building footprints are drawn with walls and roofs using the supplied heights and minimum heights. When height is missing, the renderer uses building levels if available, otherwise a 5 meter estimate. Buildings marked to hide 3D remain flat.
 
 ## Owner workspace
 
@@ -12,9 +14,17 @@ For shared accounts and listings, host the included Node.js backend and set `nea
 
 ## Map
 
-The map loads OpenFreeMap vector tiles based on OpenStreetMap data. Roads, land and buildings are drawn from vector geometry, and labels are drawn at the screen resolution. Light and dark map styles are supported. The map caches viewed tiles and supports pinch zoom and momentum. Internet access is required for uncached areas. OpenStreetMap place search uses the configured Overpass service.
+The map loads OpenFreeMap vector tiles based on OpenStreetMap data. Roads, land and buildings are rendered into cached tiles on background workers, while labels are drawn at screen resolution. Light and dark map styles are supported. The map caches viewed tiles and supports pinch zoom and momentum. Internet access is required for uncached areas. OpenStreetMap place search uses the configured Overpass service. Building detail depends on the available map data and varies by area.
 
-The map supports visible area search, marker groups and saved place results. To draw walking and driving routes in the app, set `valhalla_route_url` in `map_services.xml` to your Valhalla route endpoint. With the default empty value, the app offers external directions.
+The map has a collapsible search and category panel, floating map controls and a place card with directions. Tap the panel handle to collapse or expand categories. The bottom navigation floats over the map. Navigation and map controls use a tinted glass surface with a blurred map backdrop on Android 12 and newer. Older versions use a translucent surface.
+
+The map supports visible area search, marker groups and saved place results.
+
+## In-app directions preview
+
+Tap a place, then Directions or Walk/Drive. Nearli requests a route after asking for consent, draws it on the map and shows the available steps. Start guidance follows foreground location updates and advances the displayed steps. If the user appears off route, they can request a new route. Guidance stops receiving location updates when the app is in the background. Voice prompts and traffic data are not included. The routing service currently returns English instructions in both interface languages.
+
+The preview defaults to the public FOSSGIS Valhalla demo endpoint. It has fair-use limits and no availability guarantee. Before publishing to customers, replace `valhalla_route_url` in `map_services.xml` with a suitable hosted or self-hosted HTTPS Valhalla `/route` endpoint. The service receives the current and destination coordinates only after the user allows directions for the session. The app identifies requests with `X-Client-Id: Nearli-Android`.
 
 Nearli can find real OpenStreetMap places without owner entries. After the user allows nearby search, the map refreshes the visible area when moved. Shops and shopping malls are available in the category strip. Search also accepts category names, and Find an area can move the map to a city or neighborhood when the device geocoder is available.
 

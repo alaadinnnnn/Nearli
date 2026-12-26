@@ -10,6 +10,24 @@ final class Words {
     private static final HashMap<String,String> AR=new HashMap<>();
     static void pair(String en,String ar){AR.put(en,ar);}
     static {
+        pair("Details","التفاصيل");
+        pair("Expand or collapse categories","توسيع الفئات أو طيها");
+        pair("Daylight","نهاري");
+        pair("Switch map perspective","تغيير منظور الخريطة");
+        pair("Nightfall","ليلي");
+        pair("Enable in-app directions","تفعيل الاتجاهات داخل التطبيق");
+        pair("To calculate directions, Nearli sends your current location and the destination to this routing service.","لحساب الاتجاهات، يرسل نيرلي موقعك الحالي والوجهة إلى خدمة المسارات هذه.");
+        pair("Allow directions","السماح بالاتجاهات");
+        pair("The routing service is unavailable.","خدمة المسارات غير متاحة.");
+        pair("Route unavailable. Check your connection and retry.","المسار غير متاح. تحقق من الاتصال وحاول مجددًا.");
+        pair("View steps","عرض الخطوات");pair("Route steps","خطوات المسار");
+        pair("Start guidance","بدء التوجيه");pair("End guidance","إنهاء التوجيه");
+        pair("Destination reached","وصلت إلى الوجهة");pair("You may be off the route","قد تكون خارج المسار");
+        pair("Recalculate from your location","أعد الحساب من موقعك");pair("Reroute","إعادة حساب المسار");
+        pair("Recenter","توسيط");pair("Now","الآن");
+        pair("A more precise location is needed for live guidance.","يلزم موقع أكثر دقة للتوجيه المباشر.");
+        pair("Waiting for a precise location","بانتظار تحديد موقع دقيق");
+        pair("Route instructions are provided in English.","تعليمات المسار متوفرة باللغة الإنجليزية.");
         pair("Appearance","المظهر");pair("System","النظام");pair("Light","فاتح");pair("Dark","داكن");pair("UI color","لون الواجهة");
         pair("Jade","يشم");pair("Ocean","محيط");pair("Sky","سماوي");pair("Indigo","نيلي");pair("Violet","بنفسجي");
         pair("Plum","برقوقي");pair("Rose","وردي");pair("Coral","مرجاني");pair("Copper","نحاسي");pair("Amber","كهرماني");

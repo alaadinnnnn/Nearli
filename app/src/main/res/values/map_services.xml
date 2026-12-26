@@ -3,6 +3,7 @@
     <string name="map_attribution_label" translatable="false">© OpenStreetMap · OpenFreeMap</string>
     <string name="map_attribution_url" translatable="false">https://www.openstreetmap.org/copyright</string>
     <string name="place_data_endpoint" translatable="false">https://overpass-api.de/api/interpreter</string>
-    <string name="valhalla_route_url" translatable="false"></string>
+    <!-- Development only. Replace with a hosted Valhalla /route endpoint for production. -->
+    <string name="valhalla_route_url" translatable="false">https://valhalla1.openstreetmap.de/route</string>
     <string name="nearli_server_url" translatable="false"></string>
 </resources>

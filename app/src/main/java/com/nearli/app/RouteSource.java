@@ -19,10 +19,17 @@ import java.util.concurrent.Executors;
 /** Requests a route from the deployment's Valhalla service. */
 final class RouteSource {
     interface Callback {void done(Result result);}
+    static final class Step {
+        final String instruction;
+        final int type, pointIndex;
+        Step(String instruction,int type,int pointIndex){
+            this.instruction=instruction;this.type=type;this.pointIndex=pointIndex;
+        }
+    }
     static final class Result {
-        final List<double[]> points;final double kilometers,seconds;
-        Result(List<double[]> points,double kilometers,double seconds){
-            this.points=points;this.kilometers=kilometers;this.seconds=seconds;
+        final List<double[]> points;final List<Step> steps;final double kilometers,seconds;
+        Result(List<double[]> points,List<Step> steps,double kilometers,double seconds){
+            this.points=points;this.steps=steps;this.kilometers=kilometers;this.seconds=seconds;
         }
     }
     private static final ExecutorService WORK=Executors.newSingleThreadExecutor();
@@ -31,6 +38,7 @@ final class RouteSource {
     private volatile int generation;
     RouteSource(Context c){endpoint=c.getString(R.string.valhalla_route_url).trim();}
     boolean configured(){return endpoint.startsWith("https://");}
+    String host(){String host=android.net.Uri.parse(endpoint).getHost();return host==null?"":host;}
     void cancel(){generation++;}
     void request(double fromLat,double fromLng,double toLat,double toLng,boolean walking,Callback callback){
         final int request=++generation;
@@ -43,11 +51,12 @@ final class RouteSource {
                 locations.put(new JSONObject().put("lat",fromLat).put("lon",fromLng));
                 locations.put(new JSONObject().put("lat",toLat).put("lon",toLng));
                 body.put("locations",locations).put("costing",walking?"pedestrian":"auto")
-                    .put("directions_options",new JSONObject().put("units","kilometers"));
+                    .put("directions_options",new JSONObject().put("units","kilometers").put("language","en-US"));
                 conn=(HttpURLConnection)new URL(endpoint).openConnection();
                 conn.setRequestMethod("POST");conn.setDoOutput(true);
                 conn.setConnectTimeout(12000);conn.setReadTimeout(20000);
                 conn.setRequestProperty("Content-Type","application/json");
+                conn.setRequestProperty("X-Client-Id","Nearli-Android");
                 byte[] bytes=body.toString().getBytes(StandardCharsets.UTF_8);
                 try(OutputStream out=conn.getOutputStream()){out.write(bytes);}
                 if(conn.getResponseCode()!=200)throw new java.io.IOException("Route unavailable");
@@ -61,12 +70,23 @@ final class RouteSource {
                 }
                 JSONObject trip=new JSONObject(out.toString("UTF-8")).getJSONObject("trip");
                 JSONObject summary=trip.getJSONObject("summary");
-                List<double[]> points=new ArrayList<>();JSONArray legs=trip.getJSONArray("legs");
-                for(int i=0;i<legs.length();i++)points.addAll(decode(legs.getJSONObject(i).getString("shape")));
+                List<double[]> points=new ArrayList<>();List<Step> steps=new ArrayList<>();
+                JSONArray legs=trip.getJSONArray("legs");
+                for(int i=0;i<legs.length();i++){
+                    JSONObject leg=legs.getJSONObject(i);int offset=points.size();
+                    List<double[]> part=decode(leg.getString("shape"));points.addAll(part);
+                    JSONArray maneuvers=leg.optJSONArray("maneuvers");
+                    if(maneuvers!=null)for(int j=0;j<maneuvers.length();j++){
+                        JSONObject m=maneuvers.getJSONObject(j);int index=m.optInt("begin_shape_index",-1);
+                        String instruction=m.optString("instruction","").trim();
+                        if(index>=0&&index<part.size()&&!instruction.isEmpty())
+                            steps.add(new Step(instruction,m.optInt("type",0),offset+index));
+                    }
+                }
                 double km=summary.getDouble("length"),seconds=summary.getDouble("time");
                 if(points.size()<2||!Double.isFinite(km)||!Double.isFinite(seconds)||km<0||seconds<0)
                     throw new java.io.IOException("Invalid route");
-                result=new Result(points,km,seconds);
+                result=new Result(points,steps,km,seconds);
             }catch(Exception ignored){}finally{if(conn!=null)conn.disconnect();}
             final Result value=result;
             main.post(()->{if(request==generation)callback.done(value);});

@@ -31,4 +31,8 @@
     <style name="AccentDark14" parent=""><item name="android:colorAccent">#9da2a8</item><item name="android:colorControlActivated">#9da2a8</item></style>
     <style name="AccentLight15" parent=""><item name="android:colorAccent">#863c55</item><item name="android:colorControlActivated">#863c55</item></style>
     <style name="AccentDark15" parent=""><item name="android:colorAccent">#bb919f</item><item name="android:colorControlActivated">#bb919f</item></style>
+    <style name="AccentLight16" parent=""><item name="android:colorAccent">#49777a</item><item name="android:colorControlActivated">#49777a</item></style>
+    <style name="AccentDark16" parent=""><item name="android:colorAccent">#a0c5c3</item><item name="android:colorControlActivated">#a0c5c3</item></style>
+    <style name="AccentLight17" parent=""><item name="android:colorAccent">#1769c2</item><item name="android:colorControlActivated">#1769c2</item></style>
+    <style name="AccentDark17" parent=""><item name="android:colorAccent">#8fc3ff</item><item name="android:colorControlActivated">#8fc3ff</item></style>
 </resources>

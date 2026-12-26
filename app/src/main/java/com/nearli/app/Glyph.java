@@ -24,6 +24,10 @@ final class Glyph extends View {
         Paint p=new Paint(1); p.setColor(color); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.9f);
         p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
         switch(name) {
+            case "close": line(c,p,7,7,17,17);line(c,p,17,7,7,17);break;
+            case "turnRight": line(c,p,5,21,5,13,7,9,11,7,20,7);line(c,p,15,2,20,7,15,12);break;
+            case "turnLeft": line(c,p,19,21,19,13,17,9,13,7,4,7);line(c,p,9,2,4,7,9,12);break;
+            case "straight": line(c,p,12,22,12,3);line(c,p,6,9,12,3,18,9);break;
             case "map":
                 line(c,p,3,6,9,3,15,6,21,3,21,18,15,21,9,18,3,21,3,6);
                 line(c,p,9,3,9,18);line(c,p,15,6,15,21);break;

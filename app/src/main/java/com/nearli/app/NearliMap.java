@@ -35,11 +35,28 @@ final class NearliMap extends View {
     }
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final RectF dest=new RectF();
+    private final RectF planeRect=new RectF();
+    private android.graphics.RenderNode glassMapNode;
+    @android.annotation.TargetApi(31)
+    android.graphics.RenderNode glassMapNode(){
+        if(android.os.Build.VERSION.SDK_INT<31)return null;
+        if(glassMapNode==null){glassMapNode=new android.graphics.RenderNode("Map backdrop");glassMapNode.setClipToBounds(false);}
+        return glassMapNode;
+    }
+    private final android.graphics.Rect bitmapCrop=new android.graphics.Rect();
+    private final Paint bitmapPaint=new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Listener listener;
     private final float density,slop,minFling,maxFling;
     private final VectorMapData vector;
+    private final MapRasterCache rasters;
+    private final MapProjection projection=new MapProjection();
+    private boolean perspective;
+    private float tiltProgress;
+    private ValueAnimator tiltAnimation;
     private final Paint mapPaint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
     private final Paint routePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.PorterDuffColorFilter accentIconTint=
+        new android.graphics.PorterDuffColorFilter(MainActivity.ON_ACCENT,android.graphics.PorterDuff.Mode.SRC_IN);
     private final android.graphics.Path routePath=new android.graphics.Path();
     private double routeOriginX,routeOriginY;
     private boolean hasRoute;
@@ -54,6 +71,7 @@ final class NearliMap extends View {
     private final HashMap<Long,Cluster> clusterGrid=new HashMap<>();
     private List<Place> displayed=Collections.emptyList();
     private final ArrayList<Tile> tiles=new ArrayList<>();
+    private final ArrayList<Tile> depthTiles=new ArrayList<>();
     private Place selected;
     // World coordinates at zoom zero, where the world is 256 units wide.
     private double cx,cy,zoom=7;
@@ -62,7 +80,7 @@ final class NearliMap extends View {
     private float downX,downY,lastX,lastY;
     private long lastTap;
     private float tapX,tapY;
-    private int tileZ=-1,minX,maxX,minY,maxY,lastState=-1,flingX,flingY;
+    private int tileZ=-1,tileSourceZ=-1,minX,maxX,minY,maxY,lastState=-1,flingX,flingY;
     private VelocityTracker velocity;
     private ValueAnimator camera;
     private ValueAnimator selectionAnimation;
@@ -82,20 +100,20 @@ final class NearliMap extends View {
     }
     private static final class Tile {
         final int x,y,tx,z;
-        final String key;
-        final String[] parents=new String[5];
-        final int[] parentX=new int[5],parentY=new int[5];
-        Tile(int x,int y,int z){
+        final String key,sourceKey;
+        final int sourceZ;
+        MapRasterCache.Raster raster;
+        Tile(int x,int y,int z,int sourceZ){
             this.x=x;this.y=y;this.z=z;int n=1<<z;tx=((x%n)+n)%n;key=z+"/"+tx+"/"+y;
-            for(int i=0;i<5&&z-i-1>=0;i++){
-                int d=i+1,px=tx>>d,py=y>>d;
-                parents[i]=(z-d)+"/"+px+"/"+py;parentX[i]=tx&((1<<d)-1);parentY[i]=y&((1<<d)-1);
-            }
+            this.sourceZ=sourceZ;int d=z-sourceZ;sourceKey=sourceZ+"/"+(tx>>d)+"/"+(y>>d);
         }
     }
     NearliMap(Context c,Listener listener){
         super(c);this.listener=listener;density=getResources().getDisplayMetrics().density;
         darkMap=ThemePalette.dark(c);vector=new VectorMapData(c,this::postInvalidateOnAnimation);
+        rasters=new MapRasterCache(darkMap,Words.arabic,this::postInvalidateOnAnimation);
+        perspective=c.getSharedPreferences("nearli",Context.MODE_PRIVATE).getBoolean("map3d",true);
+        tiltProgress=perspective?1:0;
         ViewConfiguration vc=ViewConfiguration.get(c);
         slop=vc.getScaledTouchSlop()/density;minFling=vc.getScaledMinimumFlingVelocity();
         maxFling=vc.getScaledMaximumFlingVelocity();scroller=new OverScroller(c);
@@ -125,13 +143,40 @@ final class NearliMap extends View {
     private double dx(double x){double d=x-cx;return d-Math.rint(d/256)*256;}
     private double clampZoom(double z){return Math.max(3,Math.min(18,z));}
     private void position(double x,double y){cx=wrap(x);cy=Math.max(0,Math.min(256,y));}
+    private void syncProjection(){
+        float zoomStrength=(float)Math.max(0,Math.min(1,(zoom-12)/2));
+        projection.update(getWidth()/density,getHeight()/density,tiltProgress*zoomStrength);
+    }
+    private RectF planeBounds(){
+        syncProjection();float w=getWidth()/density,h=getHeight()/density;
+        float left=Math.min(projection.planeX(0,0),projection.planeX(0,h));
+        float right=Math.max(projection.planeX(w,0),projection.planeX(w,h));
+        planeRect.set(left,projection.planeY(0),right,projection.planeY(h));return planeRect;
+    }
+    boolean is3D(){return perspective;}
+    void toggle3D(){
+        perspective=!perspective;
+        getContext().getSharedPreferences("nearli",Context.MODE_PRIVATE).edit().putBoolean("map3d",perspective).apply();
+        if(tiltAnimation!=null)tiltAnimation.cancel();
+        float target=perspective?1:0;
+        if(ValueAnimator.areAnimatorsEnabled()&&!getContext().getSharedPreferences("nearli",Context.MODE_PRIVATE).getBoolean("reduceMotion",false)){
+            tiltAnimation=ValueAnimator.ofFloat(tiltProgress,target);
+            tiltAnimation.setDuration(400);tiltAnimation.setInterpolator(new PathInterpolator(.2f,0,0,1));
+            tiltAnimation.addUpdateListener(a->{tiltProgress=(Float)a.getAnimatedValue();postInvalidateOnAnimation();});
+            tiltAnimation.addListener(new AnimatorListenerAdapter(){
+                @Override public void onAnimationEnd(Animator a){if(tiltAnimation==a){tiltAnimation=null;listener.moved(true);}}
+            });
+            tiltAnimation.start();
+        }else{tiltProgress=target;invalidate();listener.moved(true);}
+        if(perspective&&zoom<13)animateCamera(cx,cy,15,450,true);
+    }
     double latitude(){return unproject(cx,cy,0)[0];}
     double longitude(){return unproject(cx,cy,0)[1];}
     boolean localZoom(){return zoom>=13;}
     MapBounds bounds(){
-        double halfW=Math.max(1,getWidth()/density)/2/factor(),halfH=Math.max(1,getHeight()/density)/2/factor();
-        double north=unproject(cx,cy-halfH,0)[0],south=unproject(cx,cy+halfH,0)[0];
-        return new MapBounds(south,(cx-halfW)/256*360-180,north,(cx+halfW)/256*360-180);
+        RectF b=planeBounds();double w=getWidth()/density,h=getHeight()/density,f=factor();
+        double north=unproject(cx,cy+(b.top-h/2)/f,0)[0],south=unproject(cx,cy+(b.bottom-h/2)/f,0)[0];
+        return new MapBounds(south,(cx+(b.left-w/2)/f)/256*360-180,north,(cx+(b.right-w/2)/f)/256*360-180);
     }
     void setUserLocation(double lat,double lng,float accuracy){
         double[] xy=project(lat,lng,0);userX=xy[0];userY=xy[1];userAccuracy=Math.max(0,accuracy);hasUser=true;invalidate();
@@ -163,7 +208,7 @@ final class NearliMap extends View {
         c.translate((float)(w/2+dx(routeOriginX)*f),(float)(h/2+(routeOriginY-cy)*f));
         c.scale((float)f,(float)f);
         routePaint.setStyle(Paint.Style.STROKE);routePaint.setStrokeCap(Paint.Cap.ROUND);routePaint.setStrokeJoin(Paint.Join.ROUND);
-        routePaint.setColor(0xfff9f8f2);routePaint.setStrokeWidth((float)(9/f));c.drawPath(routePath,routePaint);
+        routePaint.setColor(darkMap?0xff263238:0xfff9f8f2);routePaint.setStrokeWidth((float)(9/f));c.drawPath(routePath,routePaint);
         routePaint.setColor(MainActivity.TEAL);routePaint.setStrokeWidth((float)(5/f));c.drawPath(routePath,routePaint);
         c.restore();
     }
@@ -230,35 +275,58 @@ final class NearliMap extends View {
         });a.start();
     }
     private void zoomAround(double next,float x,float y){
+        syncProjection();
         double old=factor(),z=clampZoom(next),f=Math.pow(2,z);
-        double ox=x-getWidth()/density/2,oy=y-getHeight()/density/2;
+        double ox=projection.planeX(x,y)-getWidth()/density/2,oy=projection.planeY(y)-getHeight()/density/2;
         position(cx+ox/old-ox/f,cy+oy/old-oy/f);zoom=z;postInvalidateOnAnimation();
     }
     private void updateTiles(int z,int x0,int x1,int y0,int y1){
-        if(z==tileZ&&x0==minX&&x1==maxX&&y0==minY&&y1==maxY)return;
+        int sourceZ=Math.min(z,vector.maxZoom());
+        if(z==tileZ&&sourceZ==tileSourceZ&&x0==minX&&x1==maxX&&y0==minY&&y1==maxY)return;
+        tileSourceZ=sourceZ;
         tileZ=z;minX=x0;maxX=x1;minY=y0;maxY=y1;tiles.clear();
-        HashSet<String> keys=new HashSet<>();int n=1<<z;
+        HashSet<String> keys=new HashSet<>(),sourceKeys=new HashSet<>();int n=1<<z;
         for(int x=x0;x<=x1;x++)for(int y=Math.max(0,y0);y<=Math.min(n-1,y1);y++){
-            Tile t=new Tile(x,y,z);tiles.add(t);keys.add(t.key);
+            Tile t=new Tile(x,y,z,sourceZ);tiles.add(t);keys.add(t.key);sourceKeys.add(t.sourceKey);
         }
         final double tx=cx*Math.pow(2,z)/256,ty=cy*Math.pow(2,z)/256;
         tiles.sort((a,b)->Double.compare(Math.hypot(a.x+.5-tx,a.y+.5-ty),Math.hypot(b.x+.5-tx,b.y+.5-ty)));
-        needed=keys;vector.visible(keys);
+        needed=keys;vector.visible(sourceKeys);rasters.visible(keys);
+        depthTiles.clear();depthTiles.addAll(tiles);
+        depthTiles.sort((a,b)->Integer.compare(a.y,b.y));
     }
     private final ArrayList<VectorTile.Label> mapLabels=new ArrayList<>();
+    private final ArrayList<VectorTile.Label> labelPool=new ArrayList<>();
     private final ArrayList<RectF> labelBounds=new ArrayList<>();
+    private final ArrayList<RectF> boundsPool=new ArrayList<>();
+    private int boundsUsed;
+    private RectF labelBox(float l,float t,float r,float b){
+        if(boundsUsed==boundsPool.size())boundsPool.add(new RectF());
+        RectF box=boundsPool.get(boundsUsed++);box.set(l,t,r,b);return box;
+    }
+    private void addLabel(VectorTile.Label source,float x,float y,float scale,RectF plane){
+        float px=x+source.x*scale,py=y+source.y*scale;
+        if(!plane.contains(px,py))return;
+        int i=mapLabels.size();
+        if(i==labelPool.size())labelPool.add(new VectorTile.Label("",0,0,0,0,false));
+        VectorTile.Label label=labelPool.get(i);
+        label.text=source.text;label.x=projection.screenX(px,py);label.y=projection.screenY(py);
+        label.size=source.size;label.priority=source.priority;label.road=source.road;mapLabels.add(label);
+    }
     private final android.graphics.Typeface mapFont=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL);
     private void buildClusters(float w,float h,double f){
         for(Cluster group:clusters){group.members.clear();clusterPool.add(group);}
         clusters.clear();clusterGrid.clear();
         if(picking)return;
         for(Marker m:markers){
-            float x=(float)(w/2+dx(m.x)*f),y=(float)(h/2+(m.y-cy)*f);
+            float px=(float)(w/2+dx(m.x)*f),py=(float)(h/2+(m.y-cy)*f);
+            if(py< -2*h||py>2*h||px< -2*w||px>3*w)continue;
+            float x=projection.screenX(px,py),y=projection.screenY(py);
             if(x< -32||x>w+32||y< -32||y>h+32)continue;
             if(selected!=null&&selected.id==m.place.id){
                 Cluster single=takeCluster();single.add(m,x,y);clusters.add(single);continue;
             }
-            long gx=(long)Math.floor((cx+dx(m.x))*f/52),gy=(long)Math.floor(m.y*f/52);
+            long gx=(long)Math.floor(x/52),gy=(long)Math.floor(y/52);
             long key=(gx<<32)^(gy&0xffffffffL);
             Cluster group=clusterGrid.get(key);
             if(group==null){group=takeCluster();clusterGrid.put(key,group);clusters.add(group);}
@@ -268,8 +336,8 @@ final class NearliMap extends View {
     private Cluster takeCluster(){return clusterPool.isEmpty()?new Cluster():clusterPool.remove(clusterPool.size()-1);}
     private void drawLabels(Canvas c,float w,float h){
         mapLabels.sort((a,b)->Integer.compare(a.priority,b.priority));
-        labelBounds.clear();
-        for(Cluster group:clusters)labelBounds.add(new RectF(group.x-21,group.y-21,group.x+21,group.y+21));
+        labelBounds.clear();boundsUsed=0;
+        for(Cluster group:clusters)labelBounds.add(labelBox(group.x-21,group.y-21,group.x+21,group.y+21));
         mapPaint.setTypeface(mapFont);mapPaint.setTextAlign(Paint.Align.CENTER);
         mapPaint.setStrokeJoin(Paint.Join.ROUND);
         for(VectorTile.Label label:mapLabels){
@@ -278,7 +346,7 @@ final class NearliMap extends View {
             float width=mapPaint.measureText(label.text);
             if(width>Math.min(200,w-12))continue;
             float halfH=(mapPaint.descent()-mapPaint.ascent())/2;
-            RectF box=new RectF(label.x-width/2-4,label.y-halfH-3,label.x+width/2+4,label.y+halfH+3);
+            RectF box=labelBox(label.x-width/2-4,label.y-halfH-3,label.x+width/2+4,label.y+halfH+3);
             if(box.left<2||box.right>w-2)continue;
             boolean overlap=false;
             for(RectF other:labelBounds)if(RectF.intersects(box,other)){overlap=true;break;}
@@ -286,49 +354,75 @@ final class NearliMap extends View {
             labelBounds.add(box);
             float baseline=label.y-(mapPaint.ascent()+mapPaint.descent())/2;
             mapPaint.setStyle(Paint.Style.STROKE);mapPaint.setStrokeWidth(3.2f);
-            mapPaint.setColor(darkMap?0xff242d29:0xfff5f2e9);
+            mapPaint.setColor(darkMap?0xff283439:0xfff5f2e9);
             c.drawText(label.text,label.x,baseline,mapPaint);
             mapPaint.setStyle(Paint.Style.FILL);
-            mapPaint.setColor(darkMap?0xffe0e5de:label.road?0xff5e5b51:0xff39473e);
+            mapPaint.setColor(darkMap?0xffc7d4d7:label.road?0xff5e5b51:0xff39473e);
             c.drawText(label.text,label.x,baseline,mapPaint);
         }
     }
     @Override protected void onDraw(Canvas c){
-        super.onDraw(c);float w=getWidth()/density,h=getHeight()/density;if(w<=0||h<=0)return;
-        c.drawColor(darkMap?0xff202825:0xffe7e8df);c.save();c.scale(density,density);
-        // Vector geometry and labels are rendered at the current screen resolution.
-        int z=Math.min(vector.maxZoom(),(int)Math.floor(zoom)),n=1<<z;
+        super.onDraw(c);
+        if(android.os.Build.VERSION.SDK_INT>=31&&c.isHardwareAccelerated()&&getWidth()>0&&getHeight()>0){
+            android.graphics.RenderNode node=glassMapNode();
+            node.setPosition(0,0,getWidth(),getHeight());
+            android.graphics.RecordingCanvas recording=node.beginRecording();
+            try{drawMap(recording);}finally{node.endRecording();}
+            c.drawRenderNode(node);
+        }else drawMap(c);
+    }
+    private void drawMap(Canvas c){
+        float w=getWidth()/density,h=getHeight()/density;if(w<=0||h<=0)return;
+        RectF plane=planeBounds();
+        c.drawColor(darkMap?0xff263238:0xffeeeee8);c.save();c.scale(density,density);
+        // Draw cached tiles on the GPU; vector geometry is prepared off the UI thread.
+        int z=Math.min(18,(int)Math.floor(zoom));
         double base=Math.pow(2,z),f=factor(),s=f/base;
         double left=cx*base-w/(2*s),top=cy*base-h/(2*s);
-        updateTiles(z,(int)Math.floor(left/256),(int)Math.floor((left+w/s)/256),
-            (int)Math.floor(top/256),(int)Math.floor((top+h/s)/256));
+        updateTiles(z,(int)Math.floor((left+plane.left/s)/256),(int)Math.floor((left+plane.right/s)/256),
+            (int)Math.floor((top+plane.top/s)/256),(int)Math.floor((top+plane.bottom/s)/256));
         boolean loaded=false,bad=vector.sourceFailed();
         mapLabels.clear();
-        boolean arabic=Words.arabic;
+        boolean extruded=projection.tilted()&&zoom>=13;
+        c.save();c.concat(projection.matrix);c.clipRect(plane);
         for(Tile t:tiles){
             float x=(float)((t.x*256-left)*s),y=(float)((t.y*256-top)*s),size=(float)(256*s);
-            VectorTile tile=vector.get(t.key);
-            if(tile!=null){
-                tile.draw(c,mapPaint,x,y,size,(float)zoom,darkMap);
-                tile.labels(mapLabels,x,y,size,(float)zoom,arabic);
+            t.raster=rasters.get(t.key);
+            if(t.raster!=null){
+                dest.set(x,y,x+size,y+size);c.drawBitmap(t.raster.ground,null,dest,bitmapPaint);
+                for(VectorTile.Label label:t.raster.labels)addLabel(label,x,y,(float)s,plane);
                 loaded=true;continue;
             }
-            if(camera==null&&!scaled)vector.request(t.key);
-            if(vector.failed(t.key))bad=true;
-            for(int i=0;i<t.parents.length;i++){
-                if(t.parents[i]==null)break;
-                tile=vector.get(t.parents[i]);if(tile==null)continue;
-                int divisions=1<<(i+1);
-                c.save();c.clipRect(x,y,x+size,y+size);
-                tile.draw(c,mapPaint,x-t.parentX[i]*size,y-t.parentY[i]*size,size*divisions,(float)zoom,darkMap);
-                c.restore();loaded=true;break;
+            VectorTile tile=vector.get(t.sourceKey);
+            if(tile!=null)rasters.request(t.key,tile,z,t.tx,t.y,t.sourceZ);
+            else if(camera==null&&!scaled)vector.request(t.sourceKey);
+            if(vector.failed(t.sourceKey))bad=true;
+            // Reuse a lower zoom tile while the sharper tile is being prepared.
+            for(int d=1;d<=4&&z>=d;d++){
+                String parent=(z-d)+"/"+(t.tx>>d)+"/"+(t.y>>d);
+                MapRasterCache.Raster fallback=rasters.get(parent);if(fallback==null)continue;
+                int count=1<<d,step=fallback.ground.getWidth()/count;
+                int bx=(t.tx&(count-1))*step,by=(t.y&(count-1))*step;
+                bitmapCrop.set(bx,by,bx+step,by+step);dest.set(x,y,x+size,y+size);
+                c.drawBitmap(fallback.ground,bitmapCrop,dest,bitmapPaint);loaded=true;break;
             }
         }
-        buildClusters(w,h,f);drawLabels(c,w,h);drawRoute(c,w,h,f);
+        if(extruded){
+            bitmapPaint.setAlpha((int)(255*tiltProgress*Math.max(0,Math.min(1,zoom-13))));
+            for(Tile t:depthTiles){
+                if(t.raster==null||t.raster.buildings==null)continue;
+                float x=(float)((t.x*256-left)*s),y=(float)((t.y*256-top)*s),size=(float)(256*s);
+                dest.set(x,y,x+size,y+size);c.drawBitmap(t.raster.buildings,null,dest,bitmapPaint);
+            }
+            bitmapPaint.setAlpha(255);
+        }
+        drawRoute(c,w,h,f);c.restore();
+        buildClusters(w,h,f);drawLabels(c,w,h);
         int state=(loaded?1:0)|(bad?2:0);
         if(state!=lastState){lastState=state;final boolean l=loaded,b=bad;post(()->listener.tileState(l,b));}
         if(hasUser){
-            float x=(float)(w/2+dx(userX)*f),y=(float)(h/2+(userY-cy)*f);
+            float px=(float)(w/2+dx(userX)*f),py=(float)(h/2+(userY-cy)*f);
+            float x=projection.screenX(px,py),y=projection.screenY(py);
             if(x>-100&&x<w+100&&y>-100&&y<h+100){
                 double lat=unproject(userX,userY,0)[0];
                 float radius=(float)Math.min(Math.max(w,h)*2,Math.max(14,userAccuracy*256*f/(40075016.7*Math.cos(Math.toRadians(lat)))));
@@ -341,19 +435,22 @@ final class NearliMap extends View {
             if(group.members.size()>1){
                 paint.setStyle(Paint.Style.FILL);paint.setColor(0xfffffdf7);c.drawCircle(x,y,20,paint);
                 paint.setColor(MainActivity.TEAL);c.drawCircle(x,y,17.5f,paint);
-                paint.setColor(Color.WHITE);paint.setTextAlign(Paint.Align.CENTER);paint.setTypeface(mapFont);
+                paint.setColor(MainActivity.ON_ACCENT);paint.setTextAlign(Paint.Align.CENTER);paint.setTypeface(mapFont);
                 paint.setTextSize(14);float baseline=y-(paint.ascent()+paint.descent())/2;
                 c.drawText(Integer.toString(group.members.size()),x,baseline,paint);continue;
             }
             Marker m=group.members.get(0);
             boolean active=selected!=null&&selected.id==m.place.id;float r=active?15+4*selectionProgress:15;
             paint.setStyle(Paint.Style.FILL);
-            if(active){paint.setColor(0x5528634f);c.drawCircle(x,y,25,paint);}
-            paint.setColor(0xfffffdf7);c.drawCircle(x,y,r+2,paint);
-            paint.setColor(m.place.liveStatus().equals("open")?MainActivity.TEAL:0xff52675e);c.drawCircle(x,y,r,paint);
+            if(active){paint.setColor((MainActivity.ACCENT&0x00ffffff)|0x55000000);c.drawCircle(x,y,25,paint);}
+            paint.setColor(darkMap?0xff263238:0xfffffdf7);c.drawCircle(x,y,r+2,paint);
+            boolean open=m.place.liveStatus().equals("open");
+            paint.setColor(open?MainActivity.TEAL:0xff52675e);c.drawCircle(x,y,r,paint);
+            if(open)paint.setColorFilter(accentIconTint);
             dest.set(x-r*.67f,y-r*.67f,x+r*.67f,y+r*.67f);paint.setColor(Color.WHITE);c.drawBitmap(m.icon,null,dest,paint);
+            paint.setColorFilter(null);
         }
-        if(picking){paint.setColor(0xff28634f);paint.setStrokeWidth(3);c.drawLine(w/2-9,h/2,w/2+9,h/2,paint);c.drawLine(w/2,h/2-9,w/2,h/2+9,paint);}
+        if(picking){paint.setColor(MainActivity.ACCENT);paint.setStrokeWidth(3);c.drawLine(w/2-9,h/2,w/2+9,h/2,paint);c.drawLine(w/2,h/2-9,w/2,h/2+9,paint);}
         c.restore();
     }
     @Override public boolean onTouchEvent(MotionEvent e){
@@ -370,7 +467,12 @@ final class NearliMap extends View {
             case MotionEvent.ACTION_MOVE:
                 if(e.getPointerCount()>1||scaled)return true;
                 if(!dragging&&Math.hypot(x-downX,y-downY)>slop)dragging=true;
-                if(dragging){position(cx-(x-lastX)/factor(),cy-(y-lastY)/factor());postInvalidateOnAnimation();}
+                if(dragging){
+                    syncProjection();
+                    float ax=projection.planeX(lastX,lastY),ay=projection.planeY(lastY);
+                    float bx=projection.planeX(x,y),by=projection.planeY(y);
+                    position(cx-(bx-ax)/factor(),cy-(by-ay)/factor());postInvalidateOnAnimation();
+                }
                 lastX=x;lastY=y;return true;
             case MotionEvent.ACTION_UP:
                 getParent().requestDisallowInterceptTouchEvent(false);
@@ -389,7 +491,11 @@ final class NearliMap extends View {
                         zoomAround(zoom+1,x,y);listener.moved(true);lastTap=0;
                     }else{
                         lastTap=now;tapX=x;tapY=y;float w=getWidth()/density,h=getHeight()/density;
-                        if(picking){double[] ll=unproject(cx+(x-w/2)/factor(),cy+(y-h/2)/factor(),0);listener.picked(ll[0],ll[1]);}
+                        if(picking){
+                            syncProjection();
+                            double[] ll=unproject(cx+(projection.planeX(x,y)-w/2)/factor(),
+                                cy+(projection.planeY(y)-h/2)/factor(),0);listener.picked(ll[0],ll[1]);
+                        }
                         else{
                             Cluster hit=null;double best=27;
                             for(Cluster group:clusters){
@@ -399,7 +505,9 @@ final class NearliMap extends View {
                             if(hit!=null){
                                 if(hit.members.size()==1)listener.selected(hit.members.get(0).place);
                                 else if(zoom<17.5){
-                                    double targetX=cx+(hit.x-w/2)/factor(),targetY=cy+(hit.y-h/2)/factor();
+                                    syncProjection();
+                                    double targetX=cx+(projection.planeX(hit.x,hit.y)-w/2)/factor(),
+                                        targetY=cy+(projection.planeY(hit.y)-h/2)/factor();
                                     animateCamera(targetX,targetY,zoom+2,360,true);
                                 }else{
                                     ArrayList<Place> places=new ArrayList<>();
@@ -423,10 +531,15 @@ final class NearliMap extends View {
         if(!flingActive)return;
         if(scroller.computeScrollOffset()){
             int x=scroller.getCurrX(),y=scroller.getCurrY();
-            position(cx+(x-flingX)/density/factor(),cy+(y-flingY)/density/factor());flingX=x;flingY=y;
+            double pitch=projection.tilted()?.72:1;
+            position(cx+(x-flingX)/density/factor(),cy+(y-flingY)/density/factor()/pitch);flingX=x;flingY=y;
             postInvalidateOnAnimation();
         }else{flingActive=false;listener.moved(true);}
     }
-    @Override protected void onDetachedFromWindow(){cancelCamera();stopFling();if(selectionAnimation!=null)selectionAnimation.cancel();needed=Collections.emptySet();tileZ=-1;super.onDetachedFromWindow();}
+    @Override protected void onDetachedFromWindow(){
+        cancelCamera();stopFling();if(selectionAnimation!=null)selectionAnimation.cancel();
+        if(tiltAnimation!=null){ValueAnimator a=tiltAnimation;tiltAnimation=null;a.cancel();}
+        needed=Collections.emptySet();tileZ=-1;super.onDetachedFromWindow();
+    }
     @Override public boolean performClick(){super.performClick();return true;}
 }
