@@ -74,6 +74,14 @@ final class Words {
         pair("All places","كل الأماكن");pair("Restaurants","مطاعم");pair("Hospitals","مستشفيات");pair("ATMs","صرافات آلية");pair("Fuel stations","محطات وقود");
         pair("Market","سوق");pair("Pharmacy","صيدلية");pair("Food and drink","مأكولات ومشروبات");pair("Florist","محل زهور");
         pair("Service","خدمة");pair("Hospital or clinic","مستشفى أو عيادة");pair("ATM","صراف آلي");pair("Fuel station","محطة وقود");
+        pair("Shopping malls","مراكز تسوق");pair("Shopping mall","مركز تسوق");pair("Shops","محلات");pair("Shop","محل");
+        pair("Go to place","انتقل إلى المكان");pair("Search in Google Maps","ابحث في خرائط Google");
+        pair("View in Google Maps","اعرض في خرائط Google");pair("Walking directions","اتجاهات المشي");
+        pair("Google Maps","خرائط Google");pair("Website","الموقع الإلكتروني");
+        pair("No phone app is available on this device.","لا يوجد تطبيق هاتف متاح على هذا الجهاز.");
+        pair("Find an area","ابحث عن منطقة");pair("City or neighborhood","مدينة أو حي");pair("Finding area…","جارٍ البحث عن المنطقة…");
+        pair("Area search unavailable. Search in Google Maps instead?","البحث عن المنطقة غير متاح. هل تريد البحث في خرائط Google؟");
+        pair("Call","اتصل");pair("Website","الموقع الإلكتروني");
         pair("Nearby places","أماكن قريبة");pair("Zoom in on the map to search this area.","كبّر الخريطة للبحث في هذه المنطقة.");
         pair("Places at this location","أماكن في هذا الموقع");pair("Walking","مشيًا");pair("Driving","بالسيارة");
         pair("Walk","مشيًا");pair("Drive","بالسيارة");pair("Clear route","إزالة المسار");

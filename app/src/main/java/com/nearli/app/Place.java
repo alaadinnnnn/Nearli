@@ -5,12 +5,12 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 final class Place {
-    static final String[] KEYS={"markets","pharmacies","food","florists","services","hospitals","atms","fuel"};
-    static final String[] LABELS={"Markets","Pharmacies","Restaurants","Florists","Services","Hospitals","ATMs","Fuel stations"};
-    static final String[] GENERIC_NAMES={"Market","Pharmacy","Food and drink","Florist","Service","Hospital or clinic","ATM","Fuel station"};
+    static final String[] KEYS={"markets","pharmacies","food","florists","services","hospitals","atms","fuel","malls","shops"};
+    static final String[] LABELS={"Markets","Pharmacies","Restaurants","Florists","Services","Hospitals","ATMs","Fuel stations","Shopping malls","Shops"};
+    static final String[] GENERIC_NAMES={"Market","Pharmacy","Food and drink","Florist","Service","Hospital or clinic","ATM","Fuel station","Shopping mall","Shop"};
     static final String[] DAYS={"Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"};
     double id,lat,lng,confirmed;
-    String name,category,address,status,osmLink="",hoursText="";
+    String name,category,address,status,osmLink="",hoursText="",phone="",website="";
     boolean osm;
     JSONArray hours;
 
@@ -20,10 +20,22 @@ final class Place {
         confirmed=o.optDouble("confirmed",0);status=o.optString("status","unknown");
         hours=o.optJSONArray("hours");if(hours==null)hours=new JSONArray();
         osm=o.optBoolean("osm");osmLink=o.optString("osmLink","");hoursText=o.optString("hoursText","");
+        phone=o.optString("phone","");website=o.optString("website","");
     }
     int categoryIndex(){
         for(int i=0;i<KEYS.length;i++)if(KEYS[i].equals(category))return i;
         return 0;
+    }
+    static int searchCategory(String query){
+        String q=query.trim().toLowerCase(java.util.Locale.ROOT);
+        String[] aliases={"market|markets|supermarket|grocery|سوق|أسواق|بقالة",
+            "pharmacy|pharmacies|صيدلية|صيدليات","restaurant|restaurants|cafe|مطعم|مطاعم",
+            "florist|florists|flowers|محل زهور|محلات زهور","service|services|خدمات",
+            "hospital|hospitals|clinic|مستشفى|مستشفيات|عيادة","atm|atms|صراف آلي|صرافات آلية",
+            "fuel|fuel station|fuel stations|gas station|محطة وقود|محطات وقود",
+            "mall|malls|shopping mall|shopping malls|مركز تسوق|مراكز تسوق","shop|shops|محل|محلات"};
+        for(int i=0;i<aliases.length;i++)for(String alias:aliases[i].split("\\|"))if(alias.equals(q))return i;
+        return -1;
     }
     String liveStatus(){
         return osm||System.currentTimeMillis()/1000.0-confirmed>10800?"unknown":status;

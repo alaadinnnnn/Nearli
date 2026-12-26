@@ -83,6 +83,9 @@ public class MainActivity extends Activity {
     private JSONObject draft;
     private final Handler handler=new Handler();
     private final Runnable refreshTask=new Runnable(){public void run(){refresh();handler.postDelayed(this,60000);}};
+    private final Runnable autoSearch=()->{
+        if(resumed&&page==0&&!picking&&routeTarget==null&&map!=null&&map.localZoom()&&!currentQuery())loadPlaces();
+    };
 
     @Override protected void attachBaseContext(Context base){
         String lang=base.getSharedPreferences("nearli",MODE_PRIVATE).getString("language",
@@ -145,7 +148,7 @@ public class MainActivity extends Activity {
         if(map!=null&&!hasLocation&&activeLocation==null&&hasLocationPermission())locate(true);
         if(hasLocation)startTracking();
     }
-    @Override protected void onPause(){resumed=false;stopTracking();handler.removeCallbacks(refreshTask);super.onPause();}
+    @Override protected void onPause(){resumed=false;stopTracking();handler.removeCallbacks(refreshTask);handler.removeCallbacks(autoSearch);super.onPause();}
     @Override protected void onDestroy(){
         stopLocation();if(placesSource!=null)placesSource.cancel();if(routes!=null)routes.cancel();super.onDestroy();
     }
@@ -222,6 +225,8 @@ public class MainActivity extends Activity {
                 if(user){
                     selected=null;cameraTouched=true;
                     if(!currentQuery()){placesSource.cancel();placesLoading=false;placeError=null;osmPlaces=new ArrayList<>();}
+                    handler.removeCallbacks(autoSearch);
+                    if(!currentQuery()&&map.localZoom())handler.postDelayed(autoSearch,1200);
                 }
                 render();
                 if(!user){refresh();if(!currentQuery())loadPlaces();}
@@ -251,6 +256,10 @@ public class MainActivity extends Activity {
         add(location,glyph("pin",ACCENT),22,22);area=label("Syria",14,TEXT,true);pad(area,4,0,0,0);add(location,area,WRAP,WRAP);
         mapFrame.addView(location,frame(WRAP,44,Gravity.TOP|Gravity.LEFT,12,130));
         browseOverlays.add(location);
+        TextView googleMapButton=action("Google Maps",SURFACE,TEXT,this::googleNearby);
+        googleMapButton.setContentDescription(tr("Search in Google Maps"));googleMapButton.setElevation(dp(2));
+        mapFrame.addView(googleMapButton,frame(WRAP,44,Gravity.TOP|Gravity.LEFT,12,180));
+        browseOverlays.add(googleMapButton);
         LinearLayout tools=column();mapFrame.addView(tools,frame(48,WRAP,Gravity.TOP|Gravity.RIGHT,12,130));
         tool(tools,"plus","Zoom in",()->map.zoom(1));tool(tools,"minus","Zoom out",()->map.zoom(-1));
         tool(tools,"locate","Use my location",()->requestLocation(false));
@@ -294,6 +303,8 @@ public class MainActivity extends Activity {
             ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);
             loadPlaces();
         }),WRAP,42);
+        margin(results,action("Search in Google Maps",PANEL,TEXT,this::googleNearby),MATCH,46,0,8,0,0);
+        margin(results,action("Find an area",PANEL,TEXT,this::findArea),MATCH,46,0,6,0,0);
         search.addTextChangedListener(new TextWatcher(){
             public void beforeTextChanged(CharSequence s,int st,int c,int a){}
             public void onTextChanged(CharSequence s,int st,int b,int c){render();}
@@ -331,6 +342,64 @@ public class MainActivity extends Activity {
     void openLink(String url){
         try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)));}
         catch(Exception e){message("No browser is available on this device.");}
+    }
+    void openGoogleMaps(String url){
+        android.content.Intent intent=new android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url));
+        intent.setPackage("com.google.android.apps.maps");
+        try{startActivity(intent);}
+        catch(android.content.ActivityNotFoundException e){openLink(url);}
+    }
+    void googleNearby(){
+        String term=page==1&&search!=null?search.getText().toString().trim():"";
+        if(term.isEmpty())term=category>=0?Place.LABELS[category]:"shops";
+        Double lat=null,lng=null;
+        if(map!=null&&map.localZoom()){lat=map.latitude();lng=map.longitude();}
+        else if(hasLocation){lat=userLat;lng=userLng;}
+        openGoogleMaps(GoogleMapsLinks.search(term,lat,lng));
+    }
+    private static final java.util.concurrent.ExecutorService GEOCODING=java.util.concurrent.Executors.newSingleThreadExecutor();
+    void findArea(){
+        EditText field=new EditText(this);field.setSingleLine(true);field.setHint(tr("City or neighborhood"));
+        LinearLayout content=dialogBody();add(content,field,MATCH,WRAP);
+        new AlertDialog.Builder(this).setTitle(tr("Find an area")).setView(content)
+            .setNegativeButton(tr("Cancel"),null).setPositiveButton(tr("Search"),(d,w)->{
+                String query=field.getText().toString().trim();if(query.isEmpty())return;
+                message("Finding area…");
+                GEOCODING.execute(()->{
+                    List<android.location.Address> matches=null;
+                    try{
+                        if(android.location.Geocoder.isPresent())
+                            matches=new ArrayList<>(new android.location.Geocoder(getApplicationContext(),Locale.getDefault()).getFromLocationName(query,5));
+                    }catch(Exception ignored){}
+                    final List<android.location.Address> found=matches;
+                    handler.post(()->{
+                        if(isFinishing()||isDestroyed())return;
+                        if(found!=null)found.removeIf(a->!a.hasLatitude()||!a.hasLongitude());
+                        if(found==null||found.isEmpty()){
+                            new AlertDialog.Builder(this).setMessage(tr("Area search unavailable. Search in Google Maps instead?"))
+                                .setNegativeButton(tr("Cancel"),null)
+                                .setPositiveButton(tr("Search in Google Maps"),(a,b)->openGoogleMaps(GoogleMapsLinks.search(query,null,null))).show();
+                            return;
+                        }
+                        String[] labels=new String[found.size()];
+                        for(int i=0;i<found.size();i++){
+                            android.location.Address a=found.get(i);
+                            labels[i]=a.getMaxAddressLineIndex()>=0?a.getAddressLine(0):a.getLocality();
+                            if(labels[i]==null)labels[i]=a.getLatitude()+", "+a.getLongitude();
+                        }
+                        new AlertDialog.Builder(this).setTitle(tr("Find an area")).setItems(labels,(a,i)->{
+                            android.location.Address loc=found.get(i);
+                            clearRoute();selected=null;category=-1;search.setText("");renderChips();showPage(0);
+                            map.focus(loc.getLatitude(),loc.getLongitude(),15);
+                        }).setNegativeButton(tr("Cancel"),null).show();
+                    });
+                });
+            }).show();
+    }
+    void dialPlace(Place p){
+        try{startActivity(new android.content.Intent(android.content.Intent.ACTION_DIAL,
+            android.net.Uri.fromParts("tel",p.phone,null)));}
+        catch(android.content.ActivityNotFoundException e){message("No phone app is available on this device.");}
     }
     void openSearch(){
         category=-1;selected=null;renderChips();showPage(1);loadPlaces();search.requestFocus();
@@ -573,8 +642,10 @@ public class MainActivity extends Activity {
             if(!duplicate)combined.add(p);
         }
         MapBounds bounds=map.bounds();
-        for(Place p:combined) if((category<0||p.categoryIndex()==category) && bounds.contains(p.lat,p.lng) &&
-                (!openOnly.isChecked()||p.liveStatus().equals("open")) && matchesSearch(p,q)) list.add(p);
+        int typed=category<0&&search!=null?Place.searchCategory(search.getText().toString()):-1;
+        int filter=typed>=0?typed:category;
+        for(Place p:combined) if((filter<0||p.categoryIndex()==filter) && bounds.contains(p.lat,p.lng) &&
+                (!openOnly.isChecked()||p.liveStatus().equals("open")) && (typed>=0||matchesSearch(p,q))) list.add(p);
         list.sort(Comparator.comparingDouble(p->Place.distance(lat,lng,p.lat,p.lng)));return list;
     }
     boolean currentQuery(){
@@ -587,7 +658,9 @@ public class MainActivity extends Activity {
         if(!bounds.reasonable()){placeError="Zoom in on the map to search this area.";placesLoading=false;render();return;}
         String query=search.getText().toString().trim();
         if(query.length()>80)query=query.substring(0,80);
-        queryBounds=bounds;queryCategory=cat;placesLoading=true;placeError=null;
+        queryBounds=bounds;queryCategory=category;placesLoading=true;placeError=null;
+        int typed=cat<0?Place.searchCategory(query):-1;
+        if(typed>=0){cat=typed;query="";}
         osmPlaces=new ArrayList<>();render();
         placesSource.lookup(bounds,cat,query,(found,error)->{
             if(isDestroyed()||isFinishing())return;
@@ -736,7 +809,7 @@ public class MainActivity extends Activity {
         margin(body,label(p.displayAddress(),16,MUTED,false),MATCH,WRAP,0,12,0,0);
         if(p.osm){
             margin(body,label("Opening hours",18,TEXT,true),MATCH,WRAP,0,17,0,7);
-            margin(body,label(p.hoursText.isEmpty()?tr("Hours not listed"):p.hoursText,16,MUTED,false),MATCH,WRAP,0,4,0,0);
+            margin(body,label(HoursDisplay.format(p.hoursText),16,MUTED,false),MATCH,WRAP,0,4,0,0);
             margin(body,label("Open status has not been confirmed by the owner.",14,MUTED,false),MATCH,WRAP,0,12,0,0);
         }else{
             margin(body,label("Weekly opening hours",18,TEXT,true),MATCH,WRAP,0,17,0,7);
@@ -748,7 +821,12 @@ public class MainActivity extends Activity {
             }
         }
         if(p.osm&&!p.osmLink.isEmpty())margin(body,action("View on OpenStreetMap",PANEL,TEXT,()->openLink(p.osmLink)),MATCH,46,0,12,0,0);
+        if(!p.phone.isEmpty())margin(body,action("Call",PANEL,TEXT,()->dialPlace(p)),MATCH,46,0,8,0,0);
+        if(p.website.startsWith("https://")||p.website.startsWith("http://"))
+            margin(body,action("Website",PANEL,TEXT,()->openLink(p.website)),MATCH,46,0,8,0,0);
         LinearLayout actions=column();pad(actions,20,5,20,18);add(sheet,actions,MATCH,WRAP);
+        add(actions,action("Go to place",TEAL,ON_ACCENT,()->{dialog.dismiss();openGoogleMaps(GoogleMapsLinks.navigate(p.lat,p.lng,null));}),MATCH,52);
+        margin(actions,action("View in Google Maps",PANEL,TEXT,()->openGoogleMaps(GoogleMapsLinks.place(p.lat,p.lng))),MATCH,46,0,6,0,6);
         LinearLayout modes=row();add(actions,modes,MATCH,50);
         weight(modes,action("Walk",TEAL,ON_ACCENT,()->{dialog.dismiss();beginRoute(p,true);}));
         View gap=new View(this);add(modes,gap,8,1);
@@ -766,9 +844,7 @@ public class MainActivity extends Activity {
         }
     }
     void externalRoute(Place p,boolean walking){
-        String url="https://www.google.com/maps/dir/?api=1&destination="+
-            android.net.Uri.encode(p.lat+","+p.lng)+"&travelmode="+(walking?"walking":"driving");
-        openLink(url);
+        openGoogleMaps(GoogleMapsLinks.navigate(p.lat,p.lng,walking?"walking":"driving"));
     }
     void clearRoute(){
         if(routes!=null)routes.cancel();routeTarget=null;pendingRoute=null;

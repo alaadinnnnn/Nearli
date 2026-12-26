@@ -16,6 +16,10 @@ The map loads OpenFreeMap vector tiles based on OpenStreetMap data. Roads, land 
 
 The map supports visible area search, marker groups and saved place results. To draw walking and driving routes in the app, set `valhalla_route_url` in `map_services.xml` to your Valhalla route endpoint. With the default empty value, the app offers external directions.
 
+Nearli can find real OpenStreetMap places without owner entries. After the user allows nearby search, the map refreshes the visible area when moved. Shops and shopping malls are available in the category strip. Search also accepts category names, and Find an area can move the map to a city or neighborhood when the device geocoder is available.
+
+The Google Maps buttons open live searches or navigation in Google Maps, with a browser fallback. Google business data is displayed by Google Maps. The map and place records inside Nearli continue to use OpenStreetMap. Embedding Google maps and place data would require a configured Google Maps Platform project and its applicable billing and terms.
+
 Set the vector TileJSON address, attribution and place service address in `map_services.xml` for your deployment. The vector data must follow the OpenMapTiles schema. Public map and Overpass services have usage policies and availability limits. Arrange services suitable for your customer traffic before publishing.
 
 ## Android Studio

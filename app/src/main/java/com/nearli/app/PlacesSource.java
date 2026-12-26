@@ -134,7 +134,8 @@ final class PlacesSource {
             JSONArray a=new JSONArray();
             for(Place p:places)a.put(new JSONObject().put("id",p.id).put("name",p.name).put("category",p.category)
                 .put("address",p.address).put("lat",p.lat).put("lng",p.lng).put("status","unknown")
-                .put("osm",true).put("osmLink",p.osmLink).put("hoursText",p.hoursText));
+                .put("osm",true).put("osmLink",p.osmLink).put("hoursText",p.hoursText)
+                .put("phone",p.phone).put("website",p.website));
             byte[] bytes=new JSONObject().put("query",key).put("places",a).put("endpoint",endpoint)
                 .put("category",category).put("term",query).put("arabic",ar)
                 .put("south",bounds.south).put("west",bounds.west).put("north",bounds.north).put("east",bounds.east)
@@ -158,7 +159,9 @@ final class PlacesSource {
             {"[\"shop\"~\"^(laundry|dry_cleaning|repair|hairdresser|beauty|car_repair|tailor)$\"]"},
             {"[\"amenity\"~\"^(hospital|clinic)$\"]","[\"healthcare\"~\"^(hospital|clinic)$\"]"},
             {"[\"amenity\"=\"atm\"]"},
-            {"[\"amenity\"=\"fuel\"]"}
+            {"[\"amenity\"=\"fuel\"]"},
+            {"[\"shop\"~\"^(mall|department_store|shopping_centre)$\"]"},
+            {"[\"shop\"]"}
         };
     private static String textFilter(String query){
         if(query.isEmpty())return "";
@@ -184,9 +187,11 @@ final class PlacesSource {
         if(amenity.equals("atm"))return 6;
         if(amenity.equals("fuel"))return 7;
         if(shop.equals("florist"))return 3;
+        if(shop.matches("mall|department_store|shopping_centre"))return 8;
         if(shop.equals("bakery")||amenity.matches("restaurant|cafe|fast_food|ice_cream"))return 2;
         if(shop.matches("supermarket|convenience|grocery|general"))return 0;
-        return 4;
+        if(shop.matches("laundry|dry_cleaning|repair|hairdresser|beauty|car_repair|tailor"))return 4;
+        return 9;
     }
     private static List<Place> fetch(String endpoint,MapBounds bounds,int category,String query,boolean ar)throws Exception{
         StringBuilder q=new StringBuilder("[out:json][timeout:20];(");
@@ -238,7 +243,9 @@ final class PlacesSource {
                 JSONObject o=new JSONObject().put("id",placeId).put("name",name).put("category",Place.KEYS[foundCategory])
                     .put("lat",la).put("lng",lo).put("address",address).put("status","unknown").put("osm",true)
                     .put("osmLink","https://www.openstreetmap.org/"+type+"/"+id)
-                    .put("hoursText",tags.optString("opening_hours",""));
+                    .put("hoursText",tags.optString("opening_hours",""))
+                    .put("phone",tags.optString("contact:phone",tags.optString("phone","")))
+                    .put("website",tags.optString("contact:website",tags.optString("website","")));
                 result.add(new Place(o));
             }
             return result;
