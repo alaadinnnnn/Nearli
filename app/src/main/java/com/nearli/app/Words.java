@@ -10,6 +10,10 @@ final class Words {
     private static final HashMap<String,String> AR=new HashMap<>();
     static void pair(String en,String ar){AR.put(en,ar);}
     static {
+        pair("Search nearby","ابحث بالقرب منك");
+        pair("Expand or collapse nearby places","توسيع أو طي الأماكن القريبة");
+        pair("See all","عرض الكل");
+        pair("Expand details","توسيع التفاصيل");pair("Collapse details","طي التفاصيل");
         pair("Choose time","اختر الوقت");pair("Hours","الساعات");pair("Minutes","الدقائق");pair("Done","تم");
         pair("Location access","السماح بالوصول للموقع");pair("Location confirmed","تم تأكيد الموقع");
         pair("Shop location","موقع المحل");pair("Precise location required","يلزم موقع دقيق");

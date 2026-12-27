@@ -7,8 +7,8 @@ android {
         applicationId 'com.nearli.app'
         minSdk 26
         targetSdk 35
-        versionCode 16
-        versionName '2.0.0-m10-search'
+        versionCode 17
+        versionName '2.0.0-m11-explore'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
