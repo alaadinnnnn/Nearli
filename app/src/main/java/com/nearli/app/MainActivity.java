@@ -44,17 +44,15 @@ public class MainActivity extends Activity {
     static final int MATCH=-1, WRAP=-2;
     private Api api;
     private ScrollView scroll;
-    private LinearLayout root, chips, nearbyChips, emptyResults, nav, mapPreview, mapStatus, mapDock;
-    private HorizontalScrollView dockCategories;
-    private boolean dockExpanded=true;
-    private TextView resultTitle, connection, area, pickText;
+    private LinearLayout root, nearbyChips, emptyResults, nav, mapPreview, mapStatus;
+    private TextView resultTitle, connection, pickText;
     private FrameLayout mapFrame, pages;
     private LinearLayout nearbyPage;
     private ScrollView settingsPage;
     private ListView resultList;
     private BaseAdapter resultAdapter;
     private List<Place> shownResults=new ArrayList<>();
-    private TextView searchShortcut, searchArea;
+    private TextView searchArea;
     private final List<View> browseOverlays=new ArrayList<>();
     private int page=0;
     private LinearLayout pickBanner;
@@ -257,44 +255,10 @@ public class MainActivity extends Activity {
             }
         });
         mapFrame.addView(map,new FrameLayout.LayoutParams(MATCH,MATCH));
-        mapDock=column();pad(mapDock,12,2,12,10);glass(mapDock,27,false);mapDock.setElevation(dp(8));
-        mapFrame.addView(mapDock,wideFrame(WRAP,Gravity.BOTTOM|Gravity.LEFT,10,92));
-        browseOverlays.add(mapDock);
-        FrameLayout grip=new FrameLayout(this);
-        View handle=new View(this);bg(handle,LINE,4,0);
-        grip.addView(handle,new FrameLayout.LayoutParams(dp(38),dp(4),Gravity.CENTER));
-        grip.setContentDescription(tr("Expand or collapse categories"));
-        grip.setOnClickListener(v->setDockExpanded(!dockExpanded));
-        grip.setOnTouchListener(new View.OnTouchListener(){
-            float start;
-            public boolean onTouch(View v,android.view.MotionEvent e){
-                if(e.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){start=e.getRawY();return true;}
-                if(e.getActionMasked()==android.view.MotionEvent.ACTION_UP){
-                    float delta=e.getRawY()-start;
-                    if(Math.abs(delta)>dp(16))setDockExpanded(delta<0);else v.performClick();
-                    return true;
-                }
-                return true;
-            }
-        });
-        add(mapDock,grip,MATCH,24);
-        LinearLayout searchBox=row();pad(searchBox,13,0,12,0);
-        clickable(searchBox,PANEL,21,0,this::openSearch);
-        add(searchBox,glyph("search",MUTED),25,25);
-        searchShortcut=label("Search places or streets",17,MUTED,false);pad(searchShortcut,10,0,0,0);weight(searchBox,searchShortcut);
-        add(mapDock,searchBox,MATCH,50);
-        dockCategories=new HorizontalScrollView(this);
-        dockCategories.setHorizontalScrollBarEnabled(false);dockCategories.setClipToPadding(false);
-        chips=row();dockCategories.addView(chips);
-        margin(mapDock,dockCategories,MATCH,48,0,8,0,0);
-        LinearLayout location=row();bg(location,SURFACE,12,LINE);pad(location,8,5,11,5);
-        clickable(location,SURFACE,22,LINE,this::findArea);
-        glass(location,22,true);
-        location.setContentDescription(tr("Find an area"));
-        add(location,glyph("pin",ACCENT),22,22);area=label("Syria",14,TEXT,true);pad(area,4,0,0,0);add(location,area,WRAP,WRAP);
-        location.setElevation(dp(4));
-        mapFrame.addView(location,frame(WRAP,44,Gravity.TOP|Gravity.LEFT,12,12));
-        browseOverlays.add(location);
+        Glyph searchButton=glyph("search",ACCENT);searchButton.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        searchButton.setContentDescription(tr("Search"));clickable(searchButton,SURFACE,24,0,this::openSearch);
+        glass(searchButton,24,true);searchButton.setElevation(dp(5));
+        mapFrame.addView(searchButton,frame(48,48,Gravity.TOP|Gravity.LEFT,12,12));browseOverlays.add(searchButton);
         LinearLayout tools=column();glass(tools,24,false);tools.setElevation(dp(5));
         mapFrame.addView(tools,frame(48,WRAP,Gravity.TOP|Gravity.RIGHT,12,12));
         tool(tools,"plus","Zoom in",()->map.zoom(1));tool(tools,"minus","Zoom out",()->map.zoom(-1));
@@ -351,7 +315,6 @@ public class MainActivity extends Activity {
             ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);
             loadPlaces();
         }),WRAP,42);
-        margin(results,action("Find an area",PANEL,TEXT,this::findArea),MATCH,46,0,6,0,0);
         search.addTextChangedListener(new TextWatcher(){
             public void beforeTextChanged(CharSequence s,int st,int c,int a){}
             public void onTextChanged(CharSequence s,int st,int b,int c){render();}
@@ -359,6 +322,7 @@ public class MainActivity extends Activity {
         });
         HorizontalScrollView nearbyCategories=new HorizontalScrollView(this);nearbyCategories.setHorizontalScrollBarEnabled(false);
         nearbyChips=row();nearbyCategories.addView(nearbyChips);margin(results,nearbyCategories,MATCH,56,0,10,0,0);
+        margin(results,action("Find an area",PANEL,TEXT,this::findArea),MATCH,46,0,6,0,0);
         LinearLayout head=row();margin(results,head,MATCH,WRAP,0,16,0,0);
         resultTitle=label("Nearby markets",21,TEXT,true);weight(head,resultTitle);
         connection=label("",13,MUTED,true);add(head,connection,WRAP,WRAP);
@@ -450,8 +414,7 @@ public class MainActivity extends Activity {
         catch(android.content.ActivityNotFoundException e){message("No phone app is available on this device.");}
     }
     void openSearch(){
-        category=-1;selected=null;renderChips();showPage(1);loadPlaces();search.requestFocus();
-        search.post(()->((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(search,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT));
+        category=-1;selected=null;search.setText("");renderChips();showPage(1);
     }
     void pickingMode(boolean active){
         picking=active;map.setPicking(active);pickBanner.setVisibility(active?View.VISIBLE:View.GONE);
@@ -470,8 +433,16 @@ public class MainActivity extends Activity {
         }
         renderNav();
         if(next==1&&resultList!=null)render();
-        if(previousPage!=-1&&old!=next&&!picking)enter(next==0?mapFrame:next==1?nearbyPage:settingsPage,0);
+        if(previousPage!=-1&&old!=next&&!picking){
+            if(old==0&&next==1&&ValueAnimator.areAnimatorsEnabled()&&!getSharedPreferences("nearli",MODE_PRIVATE).getBoolean("reduceMotion",false)){
+                nearbyPage.animate().cancel();nearbyPage.setTranslationX(-getResources().getDisplayMetrics().widthPixels*.24f);
+                nearbyPage.setTranslationY(0);nearbyPage.setAlpha(.75f);
+                nearbyPage.animate().translationX(0).alpha(1).setDuration(260)
+                    .setInterpolator(new android.view.animation.PathInterpolator(.2f,0f,0f,1f)).start();
+            }else enter(next==0?mapFrame:next==1?nearbyPage:settingsPage,0);
+        }
         previousPage=next;
+        if(next==1&&!currentQuery())loadPlaces();
         if(next==0&&hasLocation&&!locationCentered&&!cameraTouched&&!picking){
             locationCentered=true;map.focus(userLat,userLng,15);
         }
@@ -645,18 +616,9 @@ public class MainActivity extends Activity {
     void separator(LinearLayout parent){
         View line=new View(this);line.setBackgroundColor(LINE);margin(parent,line,MATCH,1,7,0,7,0);
     }
-    void setDockExpanded(boolean expanded){
-        if(dockCategories==null||dockExpanded==expanded)return;
-        dockExpanded=expanded;
-        if(ValueAnimator.areAnimatorsEnabled()&&!getSharedPreferences("nearli",MODE_PRIVATE).getBoolean("reduceMotion",false)){
-            android.transition.AutoTransition transition=new android.transition.AutoTransition();
-            transition.setDuration(190);android.transition.TransitionManager.beginDelayedTransition(mapDock,transition);
-        }
-        dockCategories.setVisibility(expanded?View.VISIBLE:View.GONE);
-    }
     void renderChips(){
-        if(chips==null)return;
-        for(LinearLayout strip:new LinearLayout[]{chips,nearbyChips}){
+        if(nearbyChips==null)return;
+        for(LinearLayout strip:new LinearLayout[]{nearbyChips}){
             if(strip==null)continue;strip.removeAllViews();
             for(int i=-1;i<Place.KEYS.length;i++){
                 final int n=i;LinearLayout b=row();pad(b,10,0,12,0);
@@ -758,8 +720,6 @@ public class MainActivity extends Activity {
             "Showing saved results. Check your connection to refresh.".equals(placeError)?"Saved results":
             placeError!=null?"Unavailable":""));
         connection.setTextColor(placeError!=null?AMBER:MUTED);
-        boolean atUser=hasLocation&&Place.distance(map.latitude(),map.longitude(),userLat,userLng)<.5;
-        area.setText(tr(atUser?"Your location":locationUnavailable&&!cameraTouched?"Location unavailable":!cameraTouched&&!hasLocation?"Syria":"Map area"));
         if(searchArea!=null){
             boolean noResults=currentQuery()&&!placesLoading&&placeError==null&&list.isEmpty();
             boolean show=map.localZoom()&&!picking&&selected==null&&(!currentQuery()||placesLoading||placeError!=null||noResults);
@@ -767,9 +727,6 @@ public class MainActivity extends Activity {
             searchArea.setText(tr(placesLoading&&currentQuery()?"Finding places…":placeError!=null&&currentQuery()?"Retry":noResults?"No places found · View nearby":"Search this area"));
             searchArea.setEnabled(!placesLoading||!currentQuery());
         }
-        String query=search.getText().toString().trim();
-        if(searchShortcut!=null)searchShortcut.setText(query.isEmpty()?tr("Search names or addresses"):query);
-        if(mapDock!=null)mapDock.setVisibility(!picking&&selected==null&&routeTarget==null&&!guiding?View.VISIBLE:View.GONE);
         if(mapPreview!=null){
             mapPreview.removeAllViews();mapPreview.setVisibility(selected!=null&&!picking?View.VISIBLE:View.GONE);
             if(selected!=null&&!picking){
