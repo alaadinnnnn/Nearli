@@ -69,7 +69,6 @@ public class MainActivity extends Activity {
     private boolean guiding,following,routeConsent;
     private long lastGuidanceUpdate;
     private EditText search;
-    private Switch openOnly;
     private List<Place> ownerPlaces=new ArrayList<>(), osmPlaces=new ArrayList<>();
     private PlacesSource placesSource;
     private String placeError;
@@ -487,9 +486,7 @@ public class MainActivity extends Activity {
             item.setContentDescription(tr(names[i]));item.setSelected(active);
             LinearLayout icon=column();icon.setGravity(Gravity.CENTER);
             if(active)bg(icon,SOFT,18,0);
-            add(icon,glyph(icons[i],active?ACCENT:MUTED),27,27);add(item,icon,54,32);
-            TextView caption=label(names[i],12,active?ACCENT:MUTED,active);caption.setGravity(Gravity.CENTER);
-            add(item,caption,MATCH,18);
+            add(icon,glyph(icons[i],active?ACCENT:MUTED),34,34);add(item,icon,68,46);
             if(active&&previousPage!=-1&&previousPage!=page&&ValueAnimator.areAnimatorsEnabled()&&
                 !getSharedPreferences("nearli",MODE_PRIVATE).getBoolean("reduceMotion",false)){
                 icon.setScaleX(.88f);icon.setScaleY(.88f);
@@ -506,19 +503,8 @@ public class MainActivity extends Activity {
         add(body,display("Settings",30),MATCH,WRAP);
         margin(body,label("Appearance",16,ACCENT,true),MATCH,WRAP,0,22,0,9);
         appearanceControls(body);
-        margin(body,label("Preferences",16,ACCENT,true),MATCH,WRAP,0,22,0,9);
         settingRow(body,"Language","English / العربية","",this::languagePicker);
         settingRow(body,"Location","Use my location","",()->requestLocation(false));
-        LinearLayout filters=row();bg(filters,SURFACE,14,LINE);pad(filters,14,8,14,8);margin(body,filters,MATCH,WRAP,0,8,0,0);
-        weight(filters,label("Open now only",17,TEXT,true));
-        openOnly=new Switch(this);openOnly.setContentDescription(tr("Open now only"));
-        openOnly.setChecked(getSharedPreferences("nearli",MODE_PRIVATE).getBoolean("openOnly",false));add(filters,openOnly,WRAP,48);
-        openOnly.setOnCheckedChangeListener((b,v)->{getSharedPreferences("nearli",MODE_PRIVATE).edit().putBoolean("openOnly",v).apply();render();});
-        LinearLayout motion=row();bg(motion,SURFACE,14,LINE);pad(motion,14,8,14,8);margin(body,motion,MATCH,WRAP,0,8,0,0);
-        weight(motion,label("Reduce motion",17,TEXT,true));
-        Switch reduce=new Switch(this);reduce.setContentDescription(tr("Reduce motion"));
-        reduce.setChecked(getSharedPreferences("nearli",MODE_PRIVATE).getBoolean("reduceMotion",false));add(motion,reduce,WRAP,48);
-        reduce.setOnCheckedChangeListener((b,v)->getSharedPreferences("nearli",MODE_PRIVATE).edit().putBoolean("reduceMotion",v).apply());
         margin(body,label("Shop owners",16,ACCENT,true),MATCH,WRAP,0,22,0,9);
         settingRow(body,"Owner workspace","Sign in or create an account","store",this::ownerEntry);
         settingRow(body,"Shop status reminders","Confirm your shop status","clock",this::enableReminders);
@@ -711,7 +697,7 @@ public class MainActivity extends Activity {
         int typed=category<0&&search!=null?Place.searchCategory(search.getText().toString()):-1;
         int filter=typed>=0?typed:category;
         for(Place p:combined) if((filter<0||p.categoryIndex()==filter) && bounds.contains(p.lat,p.lng) &&
-                (!openOnly.isChecked()||p.liveStatus().equals("open")) && (typed>=0||matchesSearch(p,q))) list.add(p);
+                (typed>=0||matchesSearch(p,q))) list.add(p);
         list.sort(Comparator.comparingDouble(p->Place.distance(lat,lng,p.lat,p.lng)));return list;
     }
     boolean currentQuery(){
@@ -763,7 +749,7 @@ public class MainActivity extends Activity {
         }
     }
     void render(){
-        if(map==null||resultList==null||openOnly==null||search==null)return;
+        if(map==null||resultList==null||search==null)return;
         List<Place> list=visible();
         if(selected!=null && !list.contains(selected))selected=null;
         map.setPlaces(list,selected);
@@ -813,8 +799,7 @@ public class MainActivity extends Activity {
         if(page!=1)return;
         shownResults=list;resultAdapter.notifyDataSetChanged();emptyResults.removeAllViews();
         if(list.isEmpty()){
-            String message=openOnly.isChecked()?"Only places with a recent owner confirmation appear when this filter is on.":
-                placesLoading?"Finding places…":placeError!=null?placeError:
+            String message=placesLoading?"Finding places…":placeError!=null?placeError:
                 !map.localZoom()?"Zoom in on the map to find nearby places.":
                 !currentQuery()?"Search this area to find places.":"No matching places in this area. Move the map or change your filters.";
             TextView empty=label(message,16,MUTED,false);
@@ -1063,6 +1048,18 @@ public class MainActivity extends Activity {
     }
     void requestLocation(boolean shop){
         locationForShop=shop;
+        if(shop&&checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){
+            if(getSharedPreferences("nearli",MODE_PRIVATE).getBoolean("shopLocationAsked",false)&&
+                !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)){
+                new AlertDialog.Builder(this).setTitle(tr("Precise location required"))
+                    .setMessage(tr("Enable precise location for Nearli in Android settings to place your shop accurately."))
+                    .setNegativeButton(tr("Cancel"),null).setPositiveButton(tr("Android settings"),(d,w)->
+                        startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.parse("package:"+getPackageName())))).show();return;
+            }
+            getSharedPreferences("nearli",MODE_PRIVATE).edit().putBoolean("shopLocationAsked",true).apply();
+            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},41);return;
+        }
         if(!hasLocationPermission()){
             if(getSharedPreferences("nearli",MODE_PRIVATE).getBoolean("locationAsked",false) &&
                 !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION)){
@@ -1106,7 +1103,7 @@ public class MainActivity extends Activity {
                     Location last=lm.getLastKnownLocation(provider);
                     if(last!=null){
                         long age=android.os.SystemClock.elapsedRealtimeNanos()-last.getElapsedRealtimeNanos();
-                        if(age>=0&&age<120000000000L&&(best[0]==null||last.getAccuracy()<best[0].getAccuracy()))best[0]=last;
+                        if(age>=0&&age<(forShop?15000000000L:120000000000L)&&(best[0]==null||last.getAccuracy()<best[0].getAccuracy()))best[0]=last;
                         if(age>=0&&age<15000000000L&&last.hasAccuracy()&&(!precise||last.getAccuracy()<=(forShop?100:5000))){
                             finishLocation(last,forShop,automatic);return;
                         }
@@ -1127,7 +1124,13 @@ public class MainActivity extends Activity {
     void finishLocation(Location l,boolean forShop,boolean automatic){
         stopLocation();
         if(isFinishing()||isDestroyed())return;
-        if(forShop&&draft!=null){setDraftLocation(l.getLatitude(),l.getLongitude());showShopForm();return;}
+        if(forShop&&draft!=null){
+            if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED||
+                !l.hasAccuracy()||l.getAccuracy()>100){
+                message("Could not get a precise location. Try again outdoors.");showShopForm();return;
+            }
+            setDraftLocation(l.getLatitude(),l.getLongitude());showShopForm();return;
+        }
         hasLocation=true;locationUnavailable=false;latestLocation=l;userLat=l.getLatitude();userLng=l.getLongitude();
         awaitingPrecise=l.hasAccuracy()&&l.getAccuracy()>100;
         map.setUserLocation(userLat,userLng,l.hasAccuracy()?l.getAccuracy():1000);
@@ -1178,7 +1181,7 @@ public class MainActivity extends Activity {
     void locationFailed(boolean forShop,boolean automatic){
         stopLocation();pendingRoute=null;if(isFinishing()||isDestroyed())return;
         if(!forShop){locationUnavailable=true;render();}
-        if(forShop&&draft!=null){message("Location timed out. Choose a point on the map.");showShopForm();}
+        if(forShop&&draft!=null){message("Could not get a precise location. Try again outdoors.");showShopForm();}
         else if(!automatic){
             new AlertDialog.Builder(this).setTitle(tr("Location unavailable"))
                 .setMessage(tr("Check that device location is turned on, or move the map manually."))
@@ -1196,7 +1199,9 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants){
         super.onRequestPermissionsResult(code,permissions,grants);
         if(code==41){
-            if(hasLocationPermission())locate(false);
+            if(locationForShop&&checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){
+                message("Precise location required");if(draft!=null)showShopForm();
+            }else if(hasLocationPermission())locate(false);
             else {pendingRoute=null;message("Location permission was declined.");if(locationForShop && draft!=null)showShopForm();}
         } else if(code==42){
             if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
@@ -1312,15 +1317,21 @@ public class MainActivity extends Activity {
         });
     }
     void ownerDashboard(Place p){
-        LinearLayout b=dialogBody();add(b,label(p.name,21,TEXT,true),MATCH,WRAP);
-        margin(b,label(p.address,14,MUTED,false),MATCH,WRAP,0,4,0,0);
-        margin(b,label(p.statusLabel()+"  ·  "+p.age(),15,statusColor(p),true),MATCH,WRAP,0,12,0,0);
-        margin(b,label("Confirm your status every 2 hours. After 3 hours it becomes unconfirmed.",14,MUTED,false),MATCH,WRAP,0,10,0,12);
-        LinearLayout buttons=row();add(b,buttons,MATCH,WRAP);
-        weight(buttons,action("Confirm open",TEAL,ON_ACCENT,()->confirmStatus("open")));
-        weight(buttons,action("Confirm closed",SURFACE,TEXT,()->confirmStatus("closed")));
-        margin(b,action("Edit shop and hours",SURFACE,TEXT,()->{draft=placeDraft(p);showShopForm();}),MATCH,46,0,12,0,0);
-        margin(b,action("Enable reminders",SURFACE,TEXT,this::enableReminders),MATCH,46,0,8,0,0);
+        LinearLayout b=dialogBody();
+        margin(b,label("Shop information",15,ACCENT,true),MATCH,WRAP,0,0,0,6);
+        LinearLayout info=column();bg(info,PANEL,16,0);pad(info,14,12,14,12);add(b,info,MATCH,WRAP);
+        add(info,display(p.name,21),MATCH,WRAP);
+        margin(info,label(Place.LABELS[categoryIndex(p.category)],14,MUTED,false),MATCH,WRAP,0,4,0,0);
+        TextView edit=action("Edit shop and hours",SURFACE,TEXT,()->{});margin(info,edit,MATCH,46,0,10,0,0);
+        margin(b,label("Shop status",15,ACCENT,true),MATCH,WRAP,0,18,0,6);
+        LinearLayout status=row();bg(status,PANEL,16,0);pad(status,14,10,14,10);add(b,status,MATCH,WRAP);
+        LinearLayout statusText=column();weight(status,statusText);
+        add(statusText,label(p.statusLabel()+"  ·  "+p.age(),16,statusColor(p),true),MATCH,WRAP);
+        Switch statusSwitch=new Switch(this);statusSwitch.setContentDescription(tr("Open now"));
+        statusSwitch.setChecked("open".equals(p.status));add(status,statusSwitch,WRAP,48);
+        margin(b,label("Confirm your status every 2 hours. After 3 hours it becomes unconfirmed.",14,MUTED,false),MATCH,WRAP,0,8,0,0);
+        TextView confirm=action("Confirm status",TEAL,ON_ACCENT,()->{});margin(b,confirm,MATCH,46,0,8,0,0);
+        TextView reminder=action("Enable reminders",SURFACE,TEXT,this::enableReminders);margin(b,reminder,MATCH,46,0,8,0,0);
         AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle(tr("Owner workspace")).setView(b)
             .setNegativeButton(tr("Close"),null);
         if(api.configured())builder.setNeutralButton(tr("Sign out"),(d,w)->signOut());
@@ -1329,13 +1340,9 @@ public class MainActivity extends Activity {
             pad(note,0,8,0,0);b.addView(note,0,new LinearLayout.LayoutParams(MATCH,WRAP));
         }
         AlertDialog dialog=builder.create();dialog.show();
-        for(int i=0;i<buttons.getChildCount();i++){
-            View child=buttons.getChildAt(i);Runnable run=i==0?()->{dialog.dismiss();confirmStatus("open");}:()->{dialog.dismiss();confirmStatus("closed");};
-            child.setOnClickListener(v->run.run());
-        }
-        View edit=b.getChildAt(b.getChildCount()-2), reminder=b.getChildAt(b.getChildCount()-1);
         edit.setOnClickListener(v->{dialog.dismiss();draft=placeDraft(p);showShopForm();});
-        reminder.setOnClickListener(v->enableReminders());
+        confirm.setOnClickListener(v->{dialog.dismiss();confirmStatus(statusSwitch.isChecked()?"open":"closed");});
+        statusSwitch.setOnCheckedChangeListener((button,checked)->{dialog.dismiss();confirmStatus(checked?"open":"closed");});
     }
     void confirmStatus(String status){
         if(!api.configured()&&localOwner()){
@@ -1369,16 +1376,17 @@ public class MainActivity extends Activity {
     void newDraft(){
         try{
             draft=json("name","","address","","category","markets","status","closed");
-            draft.put("lat",map.localZoom()?map.latitude():JSONObject.NULL);
-            draft.put("lng",map.localZoom()?map.longitude():JSONObject.NULL);
+            draft.put("lat",JSONObject.NULL);
+            draft.put("lng",JSONObject.NULL);
             draft.put("hours",Place.defaultHours("08:00","23:00"));
         }catch(Exception ignored){}
     }
     private AlertDialog editorDialog;
-    private EditText nameField,addressField,latField,lngField;
-    private Spinner categoryField,statusField;
+    private boolean animateLocationTick;
+    private EditText nameField;
+    private Spinner categoryField;
     private EditText[] opens,closes;
-    private CheckBox[] closedDays;
+    private Switch[] closedDays;
     Spinner spinner(String[] options,int selected){
         String[] translated=new String[options.length];for(int i=0;i<options.length;i++)translated[i]=tr(options[i]);
         Spinner s=new Spinner(this);ArrayAdapter<String> a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,translated);
@@ -1388,38 +1396,43 @@ public class MainActivity extends Activity {
         if(draft==null)newDraft();
         LinearLayout b=dialogBody();
         nameField=field(b,"Shop name",draft.optString("name"),InputType.TYPE_CLASS_TEXT);
-        addressField=field(b,"Address or neighborhood",draft.optString("address"),InputType.TYPE_CLASS_TEXT);
         margin(b,label("Category",13,MUTED,true),MATCH,WRAP,0,12,0,5);
         int ci=0;for(int i=0;i<Place.KEYS.length;i++)if(Place.KEYS[i].equals(draft.optString("category")))ci=i;
         categoryField=spinner(Place.LABELS,ci);add(b,categoryField,MATCH,46);
-        latField=field(b,"Latitude",draft.isNull("lat")?"":draft.optString("lat"),InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL|InputType.TYPE_NUMBER_FLAG_SIGNED);
-        lngField=field(b,"Longitude",draft.isNull("lng")?"":draft.optString("lng"),InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL|InputType.TYPE_NUMBER_FLAG_SIGNED);
-        latField.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);lngField.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        LinearLayout loc=row();margin(b,loc,MATCH,WRAP,0,10,0,0);
-        weight(loc,action("Choose on map",SURFACE,TEXT,()->{
-            if(!captureDraft(true))return;editorDialog.dismiss();pickingMode(true);
-            if(!draft.isNull("lat")&&!draft.isNull("lng"))map.center(draft.optDouble("lat"),draft.optDouble("lng"));
-            scrollToMap();
-        }));
-        weight(loc,action("Use location",SURFACE,TEXT,()->{
-            if(!captureDraft(true))return;editorDialog.dismiss();requestLocation(true);
-        }));
+        LinearLayout loc=row();bg(loc,PANEL,16,0);pad(loc,12,8,12,8);margin(b,loc,MATCH,WRAP,0,14,0,0);
+        boolean located=!draft.isNull("lat")&&!draft.isNull("lng");
+        Glyph locationIcon=glyph(located?"check":"locate",located?GREEN:ACCENT);add(loc,locationIcon,30,30);
+        LinearLayout locationText=column();pad(locationText,9,0,0,0);weight(loc,locationText);
+        add(locationText,label(located?"Location confirmed":"Shop location",16,TEXT,true),MATCH,WRAP);
+        if(located&&animateLocationTick){
+            animateLocationTick=false;locationIcon.setScaleX(.45f);locationIcon.setScaleY(.45f);
+            locationIcon.animate().scaleX(1).scaleY(1).setDuration(320)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.2f)).start();
+        }
+        margin(b,action("Location access",PANEL,TEXT,()->{
+            if(!captureDraft(true)){message("Enter a shop name first.");return;}editorDialog.dismiss();requestLocation(true);
+        }),MATCH,48,0,6,0,0);
         margin(b,label("Weekly opening hours",18,TEXT,true),MATCH,WRAP,0,16,0,4);
         add(b,label("Equal times mean 24 hours. Closing earlier means the next day.",12,MUTED,false),MATCH,WRAP);
-        opens=new EditText[7];closes=new EditText[7];closedDays=new CheckBox[7];JSONArray hours=draft.optJSONArray("hours");
+        opens=new EditText[7];closes=new EditText[7];closedDays=new Switch[7];JSONArray hours=draft.optJSONArray("hours");
         for(int i=0;i<7;i++){
-            JSONObject h=hours==null?null:hours.optJSONObject(i);LinearLayout day=row();margin(b,day,MATCH,WRAP,0,12,0,3);
+            JSONObject h=hours==null?null:hours.optJSONObject(i);LinearLayout panel=column();bg(panel,SURFACE,16,LINE);pad(panel,12,4,12,10);
+            margin(b,panel,MATCH,WRAP,0,8,0,0);LinearLayout day=row();add(panel,day,MATCH,48);
             weight(day,label(Place.DAYS[i],16,TEXT,true));
             opens[i]=timeField(h==null?"08:00":h.optString("open"));closes[i]=timeField(h==null?"23:00":h.optString("close"));
-            closedDays[i]=new CheckBox(this);closedDays[i].setText(tr("Closed"));closedDays[i].setTextSize(15);closedDays[i].setTextColor(MUTED);
-            closedDays[i].setChecked(h!=null&&h.optBoolean("closed"));add(day,closedDays[i],WRAP,48);
-            LinearLayout times=row();add(b,times,MATCH,WRAP);
+            closedDays[i]=new Switch(this);closedDays[i].setContentDescription(tr(Place.DAYS[i])+" · "+tr("Open now"));
+            closedDays[i].setChecked(h==null||!h.optBoolean("closed"));add(day,closedDays[i],WRAP,48);
+            LinearLayout times=row();add(panel,times,MATCH,WRAP);
+            times.setVisibility(closedDays[i].isChecked()?View.VISIBLE:View.GONE);
+            closedDays[i].setOnCheckedChangeListener((button,checked)->times.setVisibility(checked?View.VISIBLE:View.GONE));
             LinearLayout start=column(),end=column();weight(times,start);weight(times,end);
             add(start,label("Opens at",13,MUTED,false),MATCH,WRAP);add(start,opens[i],MATCH,48);
             add(end,label("Closes at",13,MUTED,false),MATCH,WRAP);add(end,closes[i],MATCH,48);
         }
-        margin(b,label("Current status",13,MUTED,true),MATCH,WRAP,0,14,0,5);
-        statusField=spinner(new String[]{"Open now","Closed"},"open".equals(draft.optString("status"))?0:1);add(b,statusField,MATCH,46);
+        margin(b,action("Copy first day to all days",PANEL,TEXT,()->{
+            String a=opens[0].getText().toString(),z=closes[0].getText().toString();boolean enabled=closedDays[0].isChecked();
+            for(int i=1;i<7;i++){opens[i].setText(a);closes[i].setText(z);closedDays[i].setChecked(enabled);}
+        }),MATCH,46,0,8,0,0);
         TextView error=label("",13,RED,false);margin(b,error,MATCH,WRAP,0,8,0,0);
         ScrollView sc=new ScrollView(this);sc.addView(b);
         editorDialog=new AlertDialog.Builder(this).setTitle(tr("Shop details")).setView(sc).setNegativeButton(tr("Cancel"),null).setPositiveButton(tr("Save shop"),null).create();
@@ -1430,18 +1443,34 @@ public class MainActivity extends Activity {
             v.setEnabled(false);api.request("shop",draft,(o,err)->{
                 v.setEnabled(true);if(err!=null){error.setText(tr(err));return;}
                 editorDialog.dismiss();ReminderReceiver.confirmed(this,System.currentTimeMillis()/1000.0);ReminderReceiver.schedule(this);map.center(draft.optDouble("lat"),draft.optDouble("lng"));
-                category=categoryField.getSelectedItemPosition();search.setText(tr(""));openOnly.setChecked(false);renderChips();refresh();message("Shop saved.");
+                category=categoryField.getSelectedItemPosition();search.setText(tr(""));renderChips();refresh();message("Shop saved.");
                 if(!ReminderReceiver.enabled(this))enableReminders();
             });
         });
     }
     EditText timeField(String value){
         EditText t=new EditText(this);t.setSingleLine(true);t.setTextColor(TEXT);t.setTextSize(16);t.setGravity(Gravity.CENTER);
-        t.setText(value);t.setFocusable(false);bg(t,SURFACE,8,LINE);pad(t,2,6,2,6);
+        t.setText(value);t.setFocusable(false);bg(t,PANEL,14,0);pad(t,2,6,2,6);
         t.setOnClickListener(v->{
             int hour=8,minute=0;
             try{String[] parts=t.getText().toString().split(":");hour=Integer.parseInt(parts[0]);minute=Integer.parseInt(parts[1]);}catch(Exception ignored){}
-            new android.app.TimePickerDialog(this,(picker,h,m)->t.setText(String.format(Locale.US,"%02d:%02d",h,m)),hour,minute,true).show();
+            Dialog dialog=new Dialog(this);LinearLayout sheet=column();pad(sheet,22,18,22,22);bg(sheet,SURFACE,26,0);
+            add(sheet,display("Choose time",23),MATCH,WRAP);
+            LinearLayout wheels=row();wheels.setGravity(Gravity.CENTER);margin(sheet,wheels,MATCH,WRAP,0,12,0,12);
+            NumberPicker hours=new NumberPicker(this),minutes=new NumberPicker(this);
+            hours.setMinValue(0);hours.setMaxValue(23);hours.setValue(Math.min(23,Math.max(0,hour)));
+            minutes.setMinValue(0);minutes.setMaxValue(59);minutes.setValue(Math.min(59,Math.max(0,minute)));
+            NumberPicker.Formatter two=n->String.format(Locale.US,"%02d",n);
+            hours.setFormatter(two);minutes.setFormatter(two);hours.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+            minutes.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+            hours.setContentDescription(tr("Hours"));minutes.setContentDescription(tr("Minutes"));
+            add(wheels,hours,72,150);add(wheels,label(":",24,TEXT,true),WRAP,WRAP);add(wheels,minutes,72,150);
+            add(sheet,action("Done",TEAL,ON_ACCENT,()->{
+                t.setText(String.format(Locale.US,"%02d:%02d",hours.getValue(),minutes.getValue()));dialog.dismiss();
+            }),MATCH,50);
+            dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);dialog.setContentView(sheet);
+            android.view.Window win=dialog.getWindow();win.setBackgroundDrawableResource(android.R.color.transparent);win.setGravity(Gravity.BOTTOM);
+            dialog.show();win.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(20),dp(460)),ViewGroup.LayoutParams.WRAP_CONTENT);
         });return t;
     }
     String asciiNumber(String s){
@@ -1452,25 +1481,24 @@ public class MainActivity extends Activity {
     boolean captureDraft(){return captureDraft(false);}
     boolean captureDraft(boolean allowMissingLocation){
         try{
-            String name=nameField.getText().toString().trim(),address=addressField.getText().toString().trim();
-            String latText=asciiNumber(latField.getText().toString()),lngText=asciiNumber(lngField.getText().toString());
-            boolean missing=latText.isEmpty()&&lngText.isEmpty();
+            String name=nameField.getText().toString().trim(),address=draft.optString("address","");
+            boolean missing=draft.isNull("lat")||draft.isNull("lng");
             if(missing&&!allowMissingLocation)return false;
-            double lat=missing?0:Double.parseDouble(latText),lng=missing?0:Double.parseDouble(lngText);
-            if(name.isEmpty()||address.isEmpty()||name.length()>80||address.length()>160||!Double.isFinite(lat)||!Double.isFinite(lng)||Math.abs(lat)>85||Math.abs(lng)>180)return false;
+            double lat=missing?0:draft.getDouble("lat"),lng=missing?0:draft.getDouble("lng");
+            if(name.isEmpty()||name.length()>80||address.length()>160||!Double.isFinite(lat)||!Double.isFinite(lng)||Math.abs(lat)>85||Math.abs(lng)>180)return false;
             JSONArray hours=new JSONArray();
             for(int i=0;i<7;i++){
                 String a=opens[i].getText().toString(),b=closes[i].getText().toString();
                 if(!a.matches("([01]\\d|2[0-3]):[0-5]\\d")||!b.matches("([01]\\d|2[0-3]):[0-5]\\d"))return false;
-                hours.put(new JSONObject().put("open",a).put("close",b).put("closed",closedDays[i].isChecked()));
+                hours.put(new JSONObject().put("open",a).put("close",b).put("closed",!closedDays[i].isChecked()));
             }
             draft=new JSONObject().put("name",name).put("address",address).put("lat",lat).put("lng",lng)
-                .put("category",Place.KEYS[categoryField.getSelectedItemPosition()]).put("status",statusField.getSelectedItemPosition()==0?"open":"closed").put("hours",hours);
+                .put("category",Place.KEYS[categoryField.getSelectedItemPosition()]).put("status",draft.optString("status","closed")).put("hours",hours);
             if(missing){draft.put("lat",JSONObject.NULL);draft.put("lng",JSONObject.NULL);}
             return true;
         }catch(Exception e){return false;}
     }
-    void setDraftLocation(double lat,double lng){try{draft.put("lat",lat);draft.put("lng",lng);}catch(Exception ignored){}}
+    void setDraftLocation(double lat,double lng){try{draft.put("lat",lat);draft.put("lng",lng);animateLocationTick=true;}catch(Exception ignored){}}
     void finishPick(double lat,double lng){finishPick(lat,lng,true);}
     void finishPick(double lat,double lng,boolean use){
         if(!picking)return;if(use)setDraftLocation(lat,lng);

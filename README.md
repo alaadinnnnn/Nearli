@@ -1,5 +1,11 @@
 # Nearli for Syria
 
+## Owner update
+
+Shop owners capture their location using precise Android location permission. The form shows a confirmation when GPS returns a location within 100 meters. Weekly hours use a switch for each day and time selection wheels. The owner workspace includes a switch to confirm the current status. Navigation uses icons with accessibility labels.
+
+Shared owner accounts and shop listings require the included backend to be hosted with persistent storage. Set `nearli_server_url` to its HTTPS base address before building an APK for multiple phones. Without a configured server, owner profiles and shops remain on the device. Public map and routing services also need production hosting arrangements before a public launch.
+
 The 2.0 map increment and delivery roadmap are described in [the architecture report](docs/architecture-2.md).
 
 Native Android app for finding nearby shops. Daylight is the default light appearance with blue controls and a perspective map. Open Settings to choose system, light or dark appearance and expand the UI color row for 18 colors. The first launch of the Daylight update applies its defaults once. Later choices are retained.

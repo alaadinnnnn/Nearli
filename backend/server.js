@@ -78,7 +78,7 @@ function handlePost(req, res, route, body) {
   if (route === "/api/shop") {
     const name = String(body.name || "").trim(), address = String(body.address || "").trim();
     const lat = Number(body.lat), lng = Number(body.lng);
-    if (!name || name.length > 80 || !address || address.length > 160 || !categories.has(body.category) ||
+    if (!name || name.length > 80 || address.length > 160 || body.lat == null || body.lng == null || !categories.has(body.category) ||
         !Number.isFinite(lat) || lat < -85 || lat > 85 || !Number.isFinite(lng) || lng < -180 || lng > 180 ||
         !['open','closed'].includes(body.status) || !validHours(body.hours))
       return reply(res, 400, {error:"Check the shop details and weekly hours."});

@@ -10,6 +10,13 @@ final class Words {
     private static final HashMap<String,String> AR=new HashMap<>();
     static void pair(String en,String ar){AR.put(en,ar);}
     static {
+        pair("Choose time","اختر الوقت");pair("Hours","الساعات");pair("Minutes","الدقائق");pair("Done","تم");
+        pair("Location access","السماح بالوصول للموقع");pair("Location confirmed","تم تأكيد الموقع");
+        pair("Shop location","موقع المحل");pair("Precise location required","يلزم موقع دقيق");
+        pair("Enable precise location for Nearli in Android settings to place your shop accurately.","فعّل الموقع الدقيق لنيرلي في إعدادات أندرويد لتحديد موقع محلك بدقة.");
+        pair("Could not get a precise location. Try again outdoors.","تعذر تحديد موقع دقيق. حاول مجددًا في مكان مفتوح.");
+        pair("Copy first day to all days","نسخ أوقات اليوم الأول إلى جميع الأيام");
+        pair("Shop information","معلومات المحل");pair("Shop status","حالة المحل");pair("Confirm status","تأكيد الحالة");
         pair("Details","التفاصيل");
         pair("Expand or collapse categories","توسيع الفئات أو طيها");
         pair("Daylight","نهاري");
