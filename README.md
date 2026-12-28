@@ -1,5 +1,19 @@
 # Nearli for Syria
 
+## Features in 2.0 m15
+
+- Save places on the device from the expanded place card and reopen them from Nearby.
+- Filter for places with a recent owner-confirmed open status. Unconfirmed OpenStreetMap places are excluded.
+- View owner confirmation age, weekly hours, and date-specific special hours. Schedule estimates use the shop time zone.
+- Owners can upload a business photo. With a connected Nearli service, customers can write ratings and reviews and report incorrect information. Owners can resolve reports for their shops.
+- Download one visible map area and its currently loaded places in Settings → Offline maps. The download is limited to 250 tiles and 30 MB. Offline browsing and search cover the saved area. Route calculation and live updates require a connection.
+- Foreground navigation can speak maneuvers using the device's text-to-speech engine. Voice can be disabled in Settings.
+- Traffic-aware driving routes can be enabled for a Valhalla deployment with a live traffic overlay. Set `valhalla_route_url` to that deployment and `valhalla_live_traffic` to true. The default public routing endpoint does not supply a guaranteed live feed.
+
+Shared reviews, reports, photos and shop listings require a hosted Nearli backend. Configure its HTTPS base URL in `app/src/main/res/values/map_services.xml` before building. Set `NEARLI_DATA_FILE` to persistent storage and `NEARLI_SECURE_COOKIES=1` behind HTTPS. Set a random `NEARLI_ADMIN_TOKEN` of at least 32 characters to access `GET /api/admin/reports`, `GET /api/admin/reviews`, `POST /api/admin/resolve-report` and `POST /api/admin/remove-review` with a Bearer token. Back up the data file and use a single backend instance with this file-based storage.
+
+Run backend integration tests with `node --test backend/server.test.js` from the project root. The public map and routing services have usage limits. Review the service terms and arrange production hosting and traffic coverage before launch.
+
 ## Owner update
 
 Shop owners capture their location using precise Android location permission. The form shows a confirmation when GPS returns a location within 100 meters. Weekly hours use a switch for each day and time selection wheels. The owner workspace includes a switch to confirm the current status. Navigation uses icons with accessibility labels.

@@ -28,6 +28,7 @@ final class Api {
     boolean configured(){return !base().isEmpty();}
     void setBase(String base) { prefs.edit().putString("server",base.replaceAll("/+$", "")).remove("cookie").apply(); }
     boolean signedIn() { return !prefs.getString("cookie", "").isEmpty(); }
+    void close(){worker.shutdownNow();}
     void request(String route, JSONObject body, Callback callback) {
         String base = base(), cookie = prefs.getString("cookie", "");
         if(base.isEmpty()){
@@ -38,6 +39,7 @@ final class Api {
             HttpURLConnection c = null;
             try {
                 c = (HttpURLConnection)new URL(base + "/api/" + route).openConnection();
+                c.setInstanceFollowRedirects(false);
                 c.setConnectTimeout(7000); c.setReadTimeout(10000);
                 if (!cookie.isEmpty()) c.setRequestProperty("Cookie", cookie);
                 if (body != null) {
@@ -49,7 +51,10 @@ final class Api {
                 if (set != null) prefs.edit().putString("cookie",set.split(";",2)[0].endsWith("=") ? "" : set.split(";",2)[0]).apply();
                 try (InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream()) {
                     ByteArrayOutputStream bytes = new ByteArrayOutputStream(); byte[] buf = new byte[4096]; int n;
-                    if (in != null) while ((n=in.read(buf))!=-1) bytes.write(buf,0,n);
+                    if (in != null) while ((n=in.read(buf))!=-1) {
+                        if(bytes.size()+n>2*1024*1024)throw new java.io.IOException("Response too large");
+                        bytes.write(buf,0,n);
+                    }
                     result = new JSONObject(bytes.toString("UTF-8"));
                 }
                 if (code >= 400) error = result.optString("error", "Request failed.");

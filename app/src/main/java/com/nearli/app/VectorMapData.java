@@ -30,14 +30,18 @@ final class VectorMapData {
     private final String metadata;
     private final File root;
     private final Runnable changed;
+    private final OfflineArea offline;
     private volatile String template;
+    private volatile JSONObject tilejson;
     private volatile File directory;
     private volatile int maxZoom=14;
     private volatile boolean starting,sourceFailed,tms;
     private volatile Set<String> needed=java.util.Collections.emptySet();
     VectorMapData(Context c,Runnable changed){
         metadata=c.getString(R.string.map_tile_metadata);
-        root=new File(c.getCacheDir(),"vector-map");this.changed=changed;start();
+        root=new File(c.getCacheDir(),"vector-map");this.changed=changed;offline=new OfflineArea(c);
+        try{JSONObject saved=offline.metadata(metadata);if(saved!=null)activate(saved);}catch(Exception ignored){}
+        start();
     }
     private static HttpURLConnection connect(String address) throws IOException {
         HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();
@@ -91,7 +95,10 @@ final class VectorMapData {
         maxZoom=Math.max(0,Math.min(18,info.optInt("maxzoom",14)));
         tms="tms".equals(info.optString("scheme","xyz"));
         File dir=new File(root,Integer.toHexString(url.hashCode()));dir.mkdirs();directory=dir;template=url;
+        tilejson=info;
     }
+    String source(){return metadata;}
+    JSONObject snapshot(){return tilejson;}
     private byte[] previousTile(File current,String name){
         File[] dirs=root.listFiles();if(dirs==null)return null;
         File best=null;
@@ -136,7 +143,9 @@ final class VectorMapData {
                 String address=url.replace("{z}",parts[0]).replace("{x}",Integer.toString(x)).replace("{y}",Integer.toString(ty));
                 String name=z+"_"+x+"_"+y+".pbf";
                 File file=new File(dir,name);byte[] bytes=null;
-                if(file.isFile()){
+                File pinned=offline.tile(url,key);
+                if(pinned!=null)try{bytes=read(new FileInputStream(pinned),24*1024*1024);}catch(IOException ignored){}
+                if(bytes==null&&file.isFile()){
                     try{bytes=read(new FileInputStream(file),24*1024*1024);}catch(IOException ignored){}
                 }
                 if(bytes==null){
@@ -152,7 +161,13 @@ final class VectorMapData {
                     }
                 }
                 VectorTile tile=VectorTile.decode(bytes);CACHE.put(url+"|"+key,tile);failures.remove(key);
-            }catch(Exception e){if(CACHE.get(url+"|"+key)==null)failures.put(key,SystemClock.elapsedRealtime());}
+            }catch(Exception e){
+                try{
+                    JSONObject saved=offline.metadata(metadata);
+                    if(saved!=null&&!url.equals(saved.getJSONArray("tiles").getString(0))){activate(saved);changed.run();}
+                }catch(Exception ignored){}
+                if(CACHE.get(url+"|"+key)==null)failures.put(key,SystemClock.elapsedRealtime());
+            }
             finally{
                 if(conn!=null)conn.disconnect();loading.remove(key);
                 if(needed.contains(key))changed.run();

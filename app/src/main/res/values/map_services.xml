@@ -5,5 +5,7 @@
     <string name="place_data_endpoint" translatable="false">https://overpass-api.de/api/interpreter</string>
     <!-- Development only. Replace with a hosted Valhalla /route endpoint for production. -->
     <string name="valhalla_route_url" translatable="false">https://valhalla1.openstreetmap.de/route</string>
+    <!-- Enable only with a Valhalla deployment supplied with a live traffic overlay. -->
+    <bool name="valhalla_live_traffic">false</bool>
     <string name="nearli_server_url" translatable="false"></string>
 </resources>

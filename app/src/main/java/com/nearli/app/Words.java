@@ -10,6 +10,30 @@ final class Words {
     private static final HashMap<String,String> AR=new HashMap<>();
     static void pair(String en,String ar){AR.put(en,ar);}
     static {
+        pair("Confirmed open now","مفتوح الآن بتأكيد المالك");pair("Saved places","الأماكن المحفوظة");
+        pair("Save place","حفظ المكان");pair("Remove from saved places","إزالة من الأماكن المحفوظة");
+        pair("Reviews","التقييمات");pair("No reviews yet","لا توجد تقييمات بعد");pair("Write a review","اكتب تقييمًا");
+        pair("Report incorrect information","الإبلاغ عن معلومات غير صحيحة");pair("Add a short description","أضف وصفًا قصيرًا");
+        pair("Submit","إرسال");pair("Submitted.","تم الإرسال.");pair("Business photo","صورة المحل");
+        pair("Change business photo","تغيير صورة المحل");pair("Customer reports","بلاغات الزبائن");
+        pair("Remove business photo","حذف صورة المحل");pair("Remove the business photo?","هل تريد حذف صورة المحل؟");
+        pair("No customer reports.","لا توجد بلاغات من الزبائن.");pair("Resolve","حل البلاغ");
+        pair("Mark this report as resolved?","هل تريد وضع علامة على البلاغ كمحلول؟");
+        pair("Reviews and reports require a connected Nearli service.","تتطلب التقييمات والبلاغات الاتصال بخدمة نيرلي.");
+        pair("Loading place feedback…","جارٍ تحميل التقييمات…");
+        pair("Special hours","ساعات العمل الاستثنائية");pair("Add date","إضافة تاريخ");pair("Remove","إزالة");
+        pair("Shop time zone","المنطقة الزمنية للمحل");pair("Scheduled open","مفتوح حسب الجدول");pair("Scheduled closed","مغلق حسب الجدول");
+        pair("Voice navigation","التوجيه الصوتي");pair("Traffic-aware estimate","تقدير يأخذ حركة المرور بالحسبان");
+        pair("Voice language is unavailable on this device.","لغة التوجيه الصوتي غير متوفرة على هذا الجهاز.");
+        pair("Offline maps","خرائط دون اتصال");pair("Download the current map area","تنزيل منطقة الخريطة الحالية");
+        pair("Choose current area","اختر المنطقة الحالية");pair("Remove download","حذف التنزيل");
+        pair("Remove the downloaded map from this device?","هل تريد حذف الخريطة المنزلة من هذا الجهاز؟");
+        pair("Download this area?","هل تريد تنزيل هذه المنطقة؟");pair("Download","تنزيل");pair("Downloading map…","جارٍ تنزيل الخريطة…");
+        pair("This replaces any previous offline area. Keep the app open during the download. Routes and live updates require a connection.",
+             "يحل هذا التنزيل محل المنطقة السابقة. أبقِ التطبيق مفتوحًا أثناء التنزيل. تتطلب المسارات والتحديثات المباشرة اتصالًا.");
+        pair("Download the visible map area and currently loaded places for offline viewing. Zoom in first. Downloads are limited to 30 MB.",
+             "نزّل منطقة الخريطة الظاهرة والأماكن المحمّلة لعرضها دون اتصال. قرّب الخريطة أولًا. الحد الأقصى ٣٠ ميغابايت.");
+        pair("Closed","مغلق");pair("Open now","مفتوح الآن");pair("Address","العنوان");pair("Other","أخرى");
         pair("Search Nearli","ابحث في نيرلي");pair("Places","الأماكن");pair("Home","المنزل");
         pair("Work","العمل");pair("Saved","المحفوظة");pair("Save","حفظ");pair("Add","إضافة");
         pair("Find nearby","ابحث بالقرب منك");pair("Recents","الأخيرة");pair("Share","مشاركة");

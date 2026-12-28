@@ -10,9 +10,9 @@ final class Place {
     static final String[] GENERIC_NAMES={"Market","Pharmacy","Food and drink","Florist","Service","Hospital or clinic","ATM","Fuel station","Shopping mall","Shop"};
     static final String[] DAYS={"Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"};
     double id,lat,lng,confirmed;
-    String name,category,address,status,osmLink="",hoursText="",phone="",website="";
-    boolean osm;
-    JSONArray hours;
+    String name,category,address,status,osmLink="",hoursText="",phone="",website="",zone="Asia/Damascus";
+    boolean osm,hasPhoto;
+    JSONArray hours,exceptions;
 
     Place(JSONObject o)throws JSONException{
         id=o.getDouble("id");name=o.getString("name");category=o.getString("category");
@@ -21,6 +21,15 @@ final class Place {
         hours=o.optJSONArray("hours");if(hours==null)hours=new JSONArray();
         osm=o.optBoolean("osm");osmLink=o.optString("osmLink","");hoursText=o.optString("hoursText","");
         phone=o.optString("phone","");website=o.optString("website","");
+        exceptions=o.optJSONArray("exceptions");if(exceptions==null)exceptions=new JSONArray();
+        zone=o.optString("zone","Asia/Damascus");hasPhoto=o.optBoolean("hasPhoto");
+    }
+    String communityKey(){
+        if(!osm)return id>0&&id<1e12?"shop:"+(long)id:"";
+        String[] parts=osmLink.split("/");
+        if(parts.length<2)return "";
+        String type=parts[parts.length-2],number=parts[parts.length-1];
+        return type.matches("node|way|relation")&&number.matches("[1-9][0-9]{0,17}")?"osm:"+type+":"+number:"";
     }
     int categoryIndex(){
         for(int i=0;i<KEYS.length;i++)if(KEYS[i].equals(category))return i;
@@ -38,7 +47,43 @@ final class Place {
         return -1;
     }
     String liveStatus(){
-        return osm||System.currentTimeMillis()/1000.0-confirmed>10800?"unknown":status;
+        return osm||confirmed<=0||System.currentTimeMillis()/1000.0-confirmed>10800||
+            !(status.equals("open")||status.equals("closed"))?"unknown":status;
+    }
+    /** Returns a schedule estimate in the shop's time zone, or null if hours are incomplete. */
+    Boolean scheduledOpen(java.time.Instant instant){
+        if(osm||hours.length()!=7)return null;
+        try{
+            java.time.ZonedDateTime now=instant.atZone(java.time.ZoneId.of(zone));
+            java.time.LocalDate date=now.toLocalDate();
+            int minute=now.getHour()*60+now.getMinute();
+            JSONObject special=null;
+            for(int i=0;i<exceptions.length();i++){
+                JSONObject h=exceptions.optJSONObject(i);
+                if(h!=null&&date.toString().equals(h.optString("date")))special=h;
+            }
+            JSONObject today=special!=null?special:hours.getJSONObject(now.getDayOfWeek().getValue()-1);
+            if(!today.optBoolean("closed")){
+                int a=minuteOfDay(today.getString("open")),b=minuteOfDay(today.getString("close"));
+                if(a==b||b>a&&minute>=a&&minute<b||b<a&&minute>=a)return true;
+            }
+            if(special!=null)return false;
+            java.time.LocalDate yesterday=date.minusDays(1);
+            JSONObject prev=null;
+            for(int i=0;i<exceptions.length();i++){
+                JSONObject h=exceptions.optJSONObject(i);
+                if(h!=null&&yesterday.toString().equals(h.optString("date")))prev=h;
+            }
+            if(prev==null)prev=hours.getJSONObject(yesterday.getDayOfWeek().getValue()-1);
+            if(!prev.optBoolean("closed")){
+                int a=minuteOfDay(prev.getString("open")),b=minuteOfDay(prev.getString("close"));
+                if(b<a&&minute<b)return true;
+            }
+            return false;
+        }catch(Exception e){return null;}
+    }
+    private static int minuteOfDay(String s){
+        java.time.LocalTime t=java.time.LocalTime.parse(s);return t.getHour()*60+t.getMinute();
     }
     String displayName(){return name;}
     String displayAddress(){return address.isEmpty()?Words.t("Address not listed"):address;}

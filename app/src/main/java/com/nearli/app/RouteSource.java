@@ -37,8 +37,13 @@ final class RouteSource {
     private static final ExecutorService WORK=Executors.newSingleThreadExecutor();
     private final Handler main=new Handler(Looper.getMainLooper());
     private final String endpoint;
+    private final boolean liveTraffic;
     private volatile int generation;
-    RouteSource(Context c){endpoint=c.getString(R.string.valhalla_route_url).trim();}
+    RouteSource(Context c){
+        endpoint=c.getString(R.string.valhalla_route_url).trim();
+        liveTraffic=c.getResources().getBoolean(R.bool.valhalla_live_traffic);
+    }
+    boolean trafficEnabled(){return liveTraffic;}
     boolean configured(){return endpoint.startsWith("https://");}
     String host(){String host=android.net.Uri.parse(endpoint).getHost();return host==null?"":host;}
     void cancel(){generation++;}
@@ -55,6 +60,11 @@ final class RouteSource {
                 locations.put(new JSONObject().put("lat",toLat).put("lon",toLng));
                 body.put("locations",locations).put("costing",walking?"pedestrian":"auto")
                     .put("directions_options",new JSONObject().put("units","kilometers").put("language",language));
+                if(liveTraffic&&!walking){
+                    JSONArray speeds=new JSONArray().put("current").put("predicted").put("constrained").put("freeflow");
+                    body.put("date_time",new JSONObject().put("type",0));
+                    body.put("costing_options",new JSONObject().put("auto",new JSONObject().put("speed_types",speeds)));
+                }
                 conn=(HttpURLConnection)new URL(endpoint).openConnection();
                 conn.setRequestMethod("POST");conn.setDoOutput(true);
                 conn.setConnectTimeout(12000);conn.setReadTimeout(20000);

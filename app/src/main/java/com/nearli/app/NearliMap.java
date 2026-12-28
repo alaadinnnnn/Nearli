@@ -177,6 +177,7 @@ final class NearliMap extends View {
     double latitude(){return unproject(cx,cy,0)[0];}
     double longitude(){return unproject(cx,cy,0)[1];}
     boolean localZoom(){return zoom>=13;}
+    VectorMapData offlineSource(){return vector;}
     MapBounds bounds(){
         RectF b=planeBounds();double w=getWidth()/density,h=getHeight()/density,f=factor();
         double north=unproject(cx,cy+(b.top-h/2)/f,0)[0],south=unproject(cx,cy+(b.bottom-h/2)/f,0)[0];
