@@ -22,14 +22,16 @@ final class RouteSource {
     static final class Step {
         final String instruction;
         final int type, pointIndex;
-        Step(String instruction,int type,int pointIndex){
-            this.instruction=instruction;this.type=type;this.pointIndex=pointIndex;
+        final double kilometers;
+        Step(String instruction,int type,int pointIndex,double kilometers){
+            this.instruction=instruction;this.type=type;this.pointIndex=pointIndex;this.kilometers=kilometers;
         }
     }
     static final class Result {
         final List<double[]> points;final List<Step> steps;final double kilometers,seconds;
-        Result(List<double[]> points,List<Step> steps,double kilometers,double seconds){
-            this.points=points;this.steps=steps;this.kilometers=kilometers;this.seconds=seconds;
+        final String language;
+        Result(List<double[]> points,List<Step> steps,double kilometers,double seconds,String language){
+            this.points=points;this.steps=steps;this.kilometers=kilometers;this.seconds=seconds;this.language=language;
         }
     }
     private static final ExecutorService WORK=Executors.newSingleThreadExecutor();
@@ -42,6 +44,7 @@ final class RouteSource {
     void cancel(){generation++;}
     void request(double fromLat,double fromLng,double toLat,double toLng,boolean walking,Callback callback){
         final int request=++generation;
+        final String language=Words.arabic?"ar-SA":"en-US";
         WORK.execute(()->{
             if(request!=generation)return;
             Result result=null;HttpURLConnection conn=null;
@@ -51,7 +54,7 @@ final class RouteSource {
                 locations.put(new JSONObject().put("lat",fromLat).put("lon",fromLng));
                 locations.put(new JSONObject().put("lat",toLat).put("lon",toLng));
                 body.put("locations",locations).put("costing",walking?"pedestrian":"auto")
-                    .put("directions_options",new JSONObject().put("units","kilometers").put("language","en-US"));
+                    .put("directions_options",new JSONObject().put("units","kilometers").put("language",language));
                 conn=(HttpURLConnection)new URL(endpoint).openConnection();
                 conn.setRequestMethod("POST");conn.setDoOutput(true);
                 conn.setConnectTimeout(12000);conn.setReadTimeout(20000);
@@ -80,13 +83,13 @@ final class RouteSource {
                         JSONObject m=maneuvers.getJSONObject(j);int index=m.optInt("begin_shape_index",-1);
                         String instruction=m.optString("instruction","").trim();
                         if(index>=0&&index<part.size()&&!instruction.isEmpty())
-                            steps.add(new Step(instruction,m.optInt("type",0),offset+index));
+                            steps.add(new Step(instruction,m.optInt("type",0),offset+index,m.optDouble("length",Double.NaN)));
                     }
                 }
                 double km=summary.getDouble("length"),seconds=summary.getDouble("time");
                 if(points.size()<2||!Double.isFinite(km)||!Double.isFinite(seconds)||km<0||seconds<0)
                     throw new java.io.IOException("Invalid route");
-                result=new Result(points,steps,km,seconds);
+                result=new Result(points,steps,km,seconds,trip.optString("language","en-US"));
             }catch(Exception ignored){}finally{if(conn!=null)conn.disconnect();}
             final Result value=result;
             main.post(()->{if(request==generation)callback.done(value);});

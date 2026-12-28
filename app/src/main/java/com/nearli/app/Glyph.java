@@ -54,6 +54,9 @@ final class Glyph extends View {
             case "brand": return R.drawable.ic_lucide_map_pin;
             case "navigate": return R.drawable.ic_lucide_navigation;
             case "roundabout": return R.drawable.ic_lucide_rotate_cw;
+            case "uturnRight": return R.drawable.ic_lucide_uturn_right;
+            case "uturnLeft": return R.drawable.ic_lucide_uturn_left;
+            case "ferry": return R.drawable.ic_lucide_ship;
             case "arrive": return R.drawable.ic_lucide_map_pinned;
             case "help": return R.drawable.ic_lucide_circle_help;
             default: return R.drawable.ic_lucide_circle_help;

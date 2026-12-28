@@ -22,9 +22,9 @@ For shared accounts and listings, host the included Node.js backend and set `nea
 
 The map loads OpenFreeMap vector tiles based on OpenStreetMap data. Roads, land and buildings are rendered into cached tiles on background workers, while labels are drawn at screen resolution. Light and dark map styles are supported. The map caches viewed tiles and supports pinch zoom and momentum. Internet access is required for uncached areas. OpenStreetMap place search uses the configured Overpass service. Building detail depends on the available map data and varies by area.
 
-The Map, Nearby and Settings tabs remain visible during normal browsing. Nearby opens a floating panel over the map. Tap the search field or drag the handle to reveal categories and recent places. Select a place for its actions and status. Tap the hours or swipe up on the handle for weekly hours.
+The Map, Nearby and Settings tabs remain visible during normal browsing. Nearby opens a floating panel over the map with the closest available result. Tap the search field or drag the handle to reveal categories and recent places. Select a place for its actions and status. Tap the hours or swipe up on the handle for weekly hours.
 
-In-app icons come from [Lucide 0.468.0](https://lucide.dev/license). The license and copyright notices are included in `app/src/main/assets/licenses/lucide.txt`. The Android vector resources are derived from the corresponding Lucide SVGs.
+In-app icons come from [Lucide 0.468.0](https://lucide.dev/license). The license and copyright notices are included in `app/src/main/assets/licenses/lucide.txt`. The Android vector resources are derived from the corresponding Lucide SVGs, including mirrored and rotated U-turn icons.
 
 The browsing interactions draw on the [Apple Maps user guide](https://support.apple.com/guide/iphone/iphbaf51b2c0/ios) and Apple's [map](https://developer.apple.com/design/human-interface-guidelines/maps), [sheet](https://developer.apple.com/design/human-interface-guidelines/sheets) and [motion](https://developer.apple.com/design/human-interface-guidelines/motion) guidance. Nearli uses native Android views and its existing map renderer.
 
@@ -32,7 +32,7 @@ The map supports visible area search, marker groups and saved place results.
 
 ## In-app directions preview
 
-Tap a place, then Directions or Walk/Drive. Nearli requests a route after asking for consent, draws it on the map and shows the available steps. Start guidance follows foreground location updates and advances the displayed steps. If the user appears off route, they can request a new route. Guidance stops receiving location updates when the app is in the background. Voice prompts and traffic data are not included. The routing service currently returns English instructions in both interface languages.
+Tap a place, then Directions or Walk/Drive. Nearli requests a route after asking for consent, draws it on the map and shows the available steps. Start guidance follows foreground location updates and advances the displayed steps. If the user appears off route, they can request a new route. Guidance stops receiving location updates when the app is in the background. Voice prompts and traffic data are not included. Route requests use Arabic or English according to the selected language. The app indicates when the service falls back to English.
 
 The preview defaults to the public FOSSGIS Valhalla demo endpoint. It has fair-use limits and no availability guarantee. Before publishing to customers, replace `valhalla_route_url` in `map_services.xml` with a suitable hosted or self-hosted HTTPS Valhalla `/route` endpoint. The service receives the current and destination coordinates only after the user allows directions for the session. The app identifies requests with `X-Client-Id: Nearli-Android`.
 
