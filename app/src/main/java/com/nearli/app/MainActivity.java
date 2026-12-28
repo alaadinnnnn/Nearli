@@ -78,6 +78,8 @@ public class MainActivity extends Activity {
     private double previewId=Double.NaN;
     private String previewKey="";
     private double expandedPlaceId=Double.NaN;
+    private double lastRemembered=Double.NaN;
+    private int pendingShortcut=-1;
     private LocationListener activeLocation;
     private LocationListener trackingLocation;
     private boolean resumed;
@@ -260,27 +262,25 @@ public class MainActivity extends Activity {
         mapFrame.addView(map,new FrameLayout.LayoutParams(MATCH,MATCH));
         LinearLayout tools=column();glass(tools,24,false);tools.setElevation(dp(5));
         mapFrame.addView(tools,frame(48,WRAP,Gravity.TOP|Gravity.RIGHT,12,12));
-        tool(tools,"plus","Zoom in",()->map.zoom(1));tool(tools,"minus","Zoom out",()->map.zoom(-1));
+        tool(tools,"map","Switch map perspective",()->map.toggle3D());
+        tool(tools,"locate","Use my location",()->requestLocation(false));
         browseOverlays.add(tools);
-        Glyph locateButton=glyph("locate",ACCENT);locateButton.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        locateButton.setContentDescription(tr("Use my location"));
-        clickable(locateButton,SURFACE,24,0,()->requestLocation(false));glass(locateButton,24,true);locateButton.setElevation(dp(5));
-        mapFrame.addView(locateButton,frame(48,48,Gravity.TOP|Gravity.RIGHT,12,120));browseOverlays.add(locateButton);
-        TextView tilt=action(map.is3D()?"3D":"2D",Color.TRANSPARENT,ACCENT,()->{});
-        tilt.setContentDescription(tr("Switch map perspective"));
-        clickable(tilt,SURFACE,24,0,()->{map.toggle3D();tilt.setText(map.is3D()?"3D":"2D");});glass(tilt,24,true);
-        tilt.setElevation(dp(5));mapFrame.addView(tilt,frame(48,48,Gravity.TOP|Gravity.RIGHT,12,176));browseOverlays.add(tilt);
         mapStatus=column();bg(mapStatus,SURFACE,14,LINE);pad(mapStatus,14,12,14,12);
         TextView status=label("Loading map…",15,TEXT,true);status.setGravity(Gravity.CENTER);add(mapStatus,status,MATCH,WRAP);
         margin(mapStatus,action("Retry",PANEL,TEXT,()->map.retry()),MATCH,44,0,6,0,0);
         mapStatus.getChildAt(1).setVisibility(View.GONE);
         mapFrame.addView(mapStatus,frame(WRAP,WRAP,Gravity.CENTER,0,0));
-        mapPreview=column();mapFrame.addView(mapPreview,wideFrame(WRAP,Gravity.BOTTOM|Gravity.LEFT,10,92));
+        mapPreview=column();mapFrame.addView(mapPreview,wideFrame(WRAP,Gravity.BOTTOM|Gravity.LEFT,8,8));
         exploreSheet=new ExploreSheet();
-        mapFrame.addView(exploreSheet,wideFrame(WRAP,Gravity.BOTTOM|Gravity.LEFT,12,92));
+        mapFrame.addView(exploreSheet,wideFrame(WRAP,Gravity.BOTTOM|Gravity.LEFT,8,8));
+        mapFrame.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            if(b-t!=ob-ot&&exploreSheet.expanded)exploreSheet.post(()->{
+                if(exploreSheet.expanded)exploreSheet.setExpanded(true,false);
+            });
+        });
         browseOverlays.add(exploreSheet);
         routePanel=column();bg(routePanel,SURFACE,18,LINE);pad(routePanel,15,12,15,12);routePanel.setElevation(dp(4));
-        mapFrame.addView(routePanel,wideFrame(WRAP,Gravity.BOTTOM|Gravity.LEFT,12,96));routePanel.setVisibility(View.GONE);
+        mapFrame.addView(routePanel,wideFrame(WRAP,Gravity.BOTTOM|Gravity.LEFT,8,8));routePanel.setVisibility(View.GONE);
         guidanceBanner=row();bg(guidanceBanner,ACCENT,20,0);pad(guidanceBanner,16,12,16,12);
         guidanceBanner.setElevation(dp(6));
         mapFrame.addView(guidanceBanner,wideFrame(WRAP,Gravity.TOP|Gravity.LEFT,12,12));
@@ -291,11 +291,11 @@ public class MainActivity extends Activity {
         searchArea.setVisibility(View.GONE);
         TextView credit=label(getString(R.string.map_attribution_label),11,TEXT,false);pad(credit,7,3,7,3);bg(credit,SURFACE,4,0);
         credit.setOnClickListener(v->openLink(getString(R.string.map_attribution_url)));
-        mapFrame.addView(credit,frame(WRAP,WRAP,Gravity.BOTTOM|Gravity.RIGHT,3,76));
+        mapFrame.addView(credit,frame(WRAP,WRAP,Gravity.TOP|Gravity.LEFT,6,6));
         pickBanner=row();bg(pickBanner,TEAL,10,0);pad(pickBanner,10,5,5,5);
         pickText=label("Tap the map to set the shop location",15,ON_ACCENT,true);weight(pickBanner,pickText);
         add(pickBanner,action("Cancel",SURFACE,TEXT,()->finishPick(HOME_LAT,HOME_LNG,false)),WRAP,WRAP);
-        mapFrame.addView(pickBanner,wideFrame(WRAP,Gravity.BOTTOM|Gravity.LEFT,12,96));pickBanner.setVisibility(View.GONE);
+        mapFrame.addView(pickBanner,wideFrame(WRAP,Gravity.BOTTOM|Gravity.LEFT,8,8));pickBanner.setVisibility(View.GONE);
 
         nearbyPage=column();FrameLayout.LayoutParams contentPage=new FrameLayout.LayoutParams(MATCH,MATCH);contentPage.bottomMargin=dp(82);pages.addView(nearbyPage,contentPage);
         LinearLayout results=nearbyPage;pad(results,18,22,18,12);
@@ -416,10 +416,8 @@ public class MainActivity extends Activity {
         catch(android.content.ActivityNotFoundException e){message("No phone app is available on this device.");}
     }
     void openSearch(){
-        category=-1;selected=null;search.setText("");renderChips();showPage(1);
-        search.requestFocus();search.post(()->{
-            if(page==1)((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(search,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
-        });
+        category=-1;selected=null;search.setText("");renderChips();showPage(0);
+        exploreSheet.openMode("nearby");exploreSheet.focusSearch();
     }
     void pickingMode(boolean active){
         picking=active;map.setPicking(active);pickBanner.setVisibility(active?View.VISIBLE:View.GONE);
@@ -436,6 +434,7 @@ public class MainActivity extends Activity {
             search.clearFocus();
             ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);
         }
+        nav.setVisibility(next==0?View.GONE:View.VISIBLE);
         renderNav();
         if(next==1&&resultList!=null)render();
         if(previousPage!=-1&&old!=next&&!picking){
@@ -452,140 +451,232 @@ public class MainActivity extends Activity {
             locationCentered=true;map.focus(userLat,userLng,15);
         }
     }
-    /** A nonmodal map panel. Dragging its handle leaves the map available behind it. */
+    /** Map search and shortcuts, presented as a nonmodal sheet. */
     final class ExploreSheet extends LinearLayout {
-        private final LinearLayout body, categories, rows;
-        private final View handle;
-        private android.animation.ValueAnimator settle;
-        private float downY, downHeight;
-        private boolean dragging, expanded;
+        boolean expanded;
+        private LinearLayout content;
+        private android.animation.ValueAnimator animation;
+        private float startY,startHeight;
+        private boolean dragging;
         private int displayedCategory=-2;
-        private String rowKey="";
-        private final int collapsed=82;
-
+        private String rowsKey="", mode="nearby";
+        private EditText input;
+        private LinearLayout results;
+        private final Runnable searchDelay=()->{if(expanded&&input!=null&&input.getText().length()>=2)loadPlaces();};
         ExploreSheet(){
-            super(MainActivity.this);
-            setOrientation(VERTICAL);
-            bg(this,SURFACE,26,LINE);setElevation(dp(8));setClipToOutline(true);
-            FrameLayout grip=new FrameLayout(MainActivity.this);
-            handle=new View(MainActivity.this);bg(handle,LINE,4,0);
-            grip.addView(handle,new FrameLayout.LayoutParams(dp(38),dp(4),Gravity.CENTER));
+            super(MainActivity.this);setOrientation(VERTICAL);bg(this,SURFACE,28,LINE);setClipToOutline(true);setElevation(dp(8));
+            populate(false);
+        }
+        int small(){return dp(185);}
+        int full(){return Math.max(small(),mapFrame.getHeight()-dp(48));}
+        void populate(boolean focus){
+            removeAllViews();rowsKey="";
+            FrameLayout grip=new FrameLayout(MainActivity.this);View bar=new View(MainActivity.this);bg(bar,LINE,4,0);
+            grip.addView(bar,new FrameLayout.LayoutParams(dp(36),dp(4),Gravity.CENTER));
             grip.setContentDescription(tr("Expand or collapse nearby places"));
-            grip.setOnClickListener(v->setExpanded(!expanded,true));
-            add(this,grip,MATCH,23);
-            LinearLayout field=row();pad(field,13,0,13,0);
-            clickable(field,PANEL,16,0,MainActivity.this::openSearch);
-            add(field,glyph("search",MUTED),24,24);
-            TextView hint=label("Search nearby",17,MUTED,false);
-            pad(hint,9,0,0,0);weight(field,hint);
-            margin(this,field,MATCH,47,12,0,12,10);
-            body=column();pad(body,14,0,14,12);
-            add(this,body,MATCH,MATCH);body.setVisibility(GONE);
-            HorizontalScrollView strip=new HorizontalScrollView(MainActivity.this);
-            strip.setHorizontalScrollBarEnabled(false);
-            categories=row();strip.addView(categories);add(body,strip,MATCH,48);
-            LinearLayout title=row();margin(body,title,MATCH,42,0,4,0,0);
-            weight(title,display("Nearby places",20));
-            add(title,action("See all",Color.TRANSPARENT,ACCENT,()->showPage(1)),WRAP,40);
-            ScrollView scrollRows=new ScrollView(MainActivity.this);
-            scrollRows.setFillViewport(false);rows=column();scrollRows.addView(rows);
-            add(body,scrollRows,MATCH,MATCH);
-            rebuildCategories();
+            grip.setOnClickListener(v->setExpanded(!expanded,true));add(this,grip,MATCH,23);
+            LinearLayout top=row();pad(top,14,0,14,0);add(this,top,MATCH,48);
+            LinearLayout field=row();bg(field,PANEL,22,0);pad(field,10,0,10,0);
+            top.addView(field,new LinearLayout.LayoutParams(0,MATCH,1));
+            add(field,glyph("search",MUTED),22,22);
+            if(expanded){
+                input=new EditText(MainActivity.this);input.setSingleLine(true);input.setTextSize(17);
+                input.setTextColor(TEXT);input.setHintTextColor(MUTED);input.setHint(tr("Search Nearli"));
+                input.setBackgroundColor(Color.TRANSPARENT);pad(input,8,0,0,0);weight(field,input);
+                input.setText(search==null?"":search.getText().toString());
+                input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+                input.addTextChangedListener(new TextWatcher(){
+                    public void beforeTextChanged(CharSequence s,int st,int c,int a){}
+                    public void onTextChanged(CharSequence s,int st,int b,int c){
+                        handler.removeCallbacks(searchDelay);
+                        if(s.length()>=2){category=-1;handler.postDelayed(searchDelay,650);}
+                        if(search!=null&&!search.getText().toString().equals(s.toString()))search.setText(s);
+                        mode="nearby";rowsKey="";updateRows();
+                    }
+                    public void afterTextChanged(Editable e){}
+                });
+                input.setOnEditorActionListener((v,id,event)->{
+                    if(id==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH){loadPlaces();hideKeyboard();return true;}return false;
+                });
+                Glyph close=glyph("close",MUTED);clickable(close,PANEL,22,0,()->setExpanded(false,true));
+                close.setContentDescription(tr("Close"));margin(top,close,44,44,8,0,0,0);
+            }else{
+                TextView hint=label("Search Nearli",17,MUTED,false);pad(hint,8,0,0,0);weight(field,hint);
+                clickable(field,PANEL,22,0,()->{mode="nearby";setExpanded(true,true);});
+                TextView profile=label("A",19,ON_ACCENT,true);profile.setGravity(Gravity.CENTER);
+                clickable(profile,ACCENT,22,0,()->showPage(2));profile.setContentDescription(tr("Settings"));
+                margin(top,profile,44,44,8,0,0,0);
+            }
+            if(!expanded){
+                margin(this,display("Places",20),MATCH,WRAP,16,10,16,5);
+                LinearLayout shortcuts=row();pad(shortcuts,10,0,10,8);add(this,shortcuts,MATCH,66);
+                String[] names={"Home","Work","Saved","Add"},icons={"home","work","bookmark","plus"};
+                for(int i=0;i<4;i++){
+                    int n=i;LinearLayout cell=column();cell.setGravity(Gravity.CENTER);
+                    clickable(cell,Color.TRANSPARENT,12,0,()->shortcut(n));
+                    Glyph icon=glyph(icons[i],ACCENT);bg(icon,SOFT,12,0);add(cell,icon,38,38);
+                    TextView text=label(names[i],12,TEXT,false);text.setGravity(Gravity.CENTER);margin(cell,text,MATCH,WRAP,0,3,0,0);
+                    shortcuts.addView(cell,new LinearLayout.LayoutParams(0,MATCH,1));
+                }
+            }else{
+                ScrollView scrollBody=new ScrollView(MainActivity.this);scrollBody.setFillViewport(false);
+                content=column();pad(content,14,10,14,18);scrollBody.addView(content);
+                add(this,scrollBody,MATCH,MATCH);rebuildCategories();
+            }
+            if(focus)focusSearch();
+        }
+        void hideKeyboard(){
+            if(input!=null)((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(input.getWindowToken(),0);
+        }
+        void focusSearch(){
+            if(input==null||!expanded)return;
+            input.requestFocus();input.post(()->{if(expanded&&input!=null)((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(input,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);});
         }
         void rebuildCategories(){
-            displayedCategory=category;
-            categories.removeAllViews();
-            for(int i=-1;i<Place.KEYS.length;i++){
-                final int n=i;LinearLayout chip=row();pad(chip,10,0,11,0);
-                clickable(chip,i==category?SOFT:SURFACE,19,i==category?0:LINE,()->{
-                    if(category==n)return;
-                    category=n;selected=null;search.setText("");
-                    rebuildCategories();renderChips();render();loadPlaces();
-                });
-                add(chip,glyph(i<0?"list":Place.KEYS[i],ACCENT),21,21);
-                TextView name=label(i<0?"All places":Place.LABELS[i],15,i==category?ACCENT:TEXT,true);
-                pad(name,6,0,0,0);add(chip,name,WRAP,WRAP);
-                margin(categories,chip,WRAP,36,0,0,7,0);
+            displayedCategory=category;if(!expanded||content==null)return;
+            content.removeAllViews();
+            margin(content,display(mode.equals("saved")?"Saved":mode.equals("nearby")?"Find nearby":mode,20),MATCH,WRAP,0,0,0,8);
+            if(mode.equals("nearby")){
+                LinearLayout grid=column();bg(grid,PANEL,18,0);pad(grid,8,6,8,6);add(content,grid,MATCH,WRAP);
+                int[] indexes={0,1,2,7,5,6,3,4,8,9};
+                for(int j=0;j<indexes.length;j+=2){
+                    LinearLayout line=row();add(grid,line,MATCH,47);
+                    for(int k=0;k<2;k++){
+                        int n=indexes[j+k];LinearLayout cell=row();pad(cell,5,0,3,0);
+                        clickable(cell,category==n?SOFT:Color.TRANSPARENT,12,0,()->{
+                            category=n;if(search!=null)search.setText("");renderChips();hideKeyboard();
+                            setExpanded(false,true);selected=null;loadPlaces();render();
+                        });
+                        Glyph icon=glyph(Place.KEYS[n],ACCENT);bg(icon,SOFT,10,0);add(cell,icon,32,32);
+                        TextView name=label(Place.LABELS[n],15,TEXT,true);pad(name,8,0,0,0);weight(cell,name);
+                        line.addView(cell,new LinearLayout.LayoutParams(0,MATCH,1));
+                    }
+                }
             }
-        }
-        int expandedHeight(){
-            int available=mapFrame==null?getResources().getDisplayMetrics().heightPixels:mapFrame.getHeight();
-            if(available<=0)available=getResources().getDisplayMetrics().heightPixels;
-            return Math.max(dp(collapsed),Math.min((int)(available*.56f),available-dp(112)));
-        }
-        void height(float value){
-            ViewGroup.LayoutParams lp=getLayoutParams();if(lp==null)return;
-            int h=Math.max(dp(collapsed),Math.round(value));
-            if(lp.height!=h){lp.height=h;setLayoutParams(lp);}
-            body.setVisibility(h>dp(collapsed)+dp(12)?VISIBLE:GONE);
-        }
-        void setExpanded(boolean value,boolean animate){
-            expanded=value;int target=value?expandedHeight():dp(collapsed);
-            if(settle!=null)settle.cancel();
-            if(value){rowKey="";updateRows();}
-            if(!animate||!ValueAnimator.areAnimatorsEnabled()||
-                getSharedPreferences("nearli",MODE_PRIVATE).getBoolean("reduceMotion",false)){
-                height(target);return;
-            }
-            settle=ValueAnimator.ofFloat(getHeight()>0?getHeight():dp(collapsed),target);
-            settle.setDuration(260);
-            settle.setInterpolator(new android.view.animation.PathInterpolator(.2f,0f,0f,1f));
-            settle.addUpdateListener(a->height((float)a.getAnimatedValue()));settle.start();
+            margin(content,display(mode.equals("saved")?"Saved":"Recents",20),MATCH,WRAP,0,18,0,7);
+            results=column();add(content,results,MATCH,WRAP);rowsKey="";updateRows();
         }
         void updateRows(){
-            if(displayedCategory!=category)rebuildCategories();
-            if(!expanded||rows==null)return;
-            List<Place> places=visible();StringBuilder key=new StringBuilder();
-            key.append(placesLoading).append('|').append(placeError).append('|').append(category);
-            for(int i=0;i<Math.min(8,places.size());i++){
-                Place p=places.get(i);key.append('|').append(p.id).append(p.statusLabel()).append(distanceText(p));
+            if(!expanded||results==null)return;
+            List<Place> items=mode.equals("saved")?storedPlaces("savedPlaces"):storedPlaces("recentPlaces");
+            if(input!=null&&!input.getText().toString().trim().isEmpty())items=visible();
+            StringBuilder key=new StringBuilder(mode);for(Place p:items)key.append('|').append(p.id);
+            if(rowsKey.equals(key.toString()))return;rowsKey=key.toString();results.removeAllViews();
+            if(items.isEmpty()){
+                TextView empty=label(mode.equals("saved")?"No saved places yet":"No recent places yet",15,MUTED,false);
+                pad(empty,12,12,12,12);add(results,empty,MATCH,WRAP);return;
             }
-            if(rowKey.equals(key.toString()))return;
-            rowKey=key.toString();rows.removeAllViews();
-            if(places.isEmpty()){
-                TextView empty=label(placesLoading?"Finding places…":placeError!=null?placeError:"Search this area to find places.",15,MUTED,false);
-                pad(empty,4,12,4,12);add(rows,empty,MATCH,WRAP);
-                if(!placesLoading)margin(rows,action("Search this area",PANEL,ACCENT,MainActivity.this::searchThisArea),MATCH,44,0,4,0,0);
-                return;
-            }
-            for(int i=0;i<Math.min(8,places.size());i++){
-                Place p=places.get(i);LinearLayout item=row();pad(item,3,7,4,7);
-                clickable(item,Color.TRANSPARENT,12,0,()->{
-                    clearRoute();selected=p;setExpanded(false,true);map.center(p.lat,p.lng);render();
-                });
-                Glyph icon=glyph(p.category,ACCENT);bg(icon,SOFT,14,0);add(item,icon,44,44);
-                LinearLayout text=column();pad(text,10,0,3,0);weight(item,text);
-                add(text,label(p.displayName(),17,TEXT,true),MATCH,WRAP);
-                margin(text,label(p.statusLabel()+"  ·  "+distanceText(p),14,MUTED,false),MATCH,WRAP,0,3,0,0);
-                add(item,glyph("arrow",MUTED),22,22);add(rows,item,MATCH,WRAP);
-                View divider=new View(MainActivity.this);divider.setBackgroundColor(LINE);
-                margin(rows,divider,MATCH,1,55,0,0,0);
+            for(Place p:items){
+                LinearLayout item=row();pad(item,10,8,10,8);
+                clickable(item,PANEL,14,0,()->{hideKeyboard();selected=p;clearRoute();selected=p;setExpanded(false,true);map.center(p.lat,p.lng);rememberPlace(p);render();});
+                Glyph icon=glyph(p.category,ACCENT);bg(icon,SOFT,10,0);add(item,icon,36,36);
+                LinearLayout text=column();pad(text,9,0,0,0);weight(item,text);
+                add(text,label(p.displayName(),16,TEXT,true),MATCH,WRAP);
+                margin(text,label(distanceText(p)+" · "+p.displayAddress(),13,MUTED,false),MATCH,WRAP,0,2,0,0);
+                margin(results,item,MATCH,WRAP,0,0,0,5);
             }
         }
+        void openMode(String value){
+            if(search!=null)search.setText("");
+            mode=value;setExpanded(true,true);
+        }
+        void setExpanded(boolean value,boolean animate){
+            if(animation!=null)animation.cancel();
+            if(!value)handler.removeCallbacks(searchDelay);
+            expanded=value;if(!value){hideKeyboard();mode="nearby";input=null;results=null;}
+            populate(false);
+            ViewGroup.LayoutParams lp=getLayoutParams();if(lp==null)return;
+            int target=value?full():small();
+            if(!animate||!ValueAnimator.areAnimatorsEnabled()||getSharedPreferences("nearli",MODE_PRIVATE).getBoolean("reduceMotion",false)){
+                lp.height=target;setLayoutParams(lp);return;
+            }
+            int from=getHeight()>0?getHeight():(value?small():full());
+            animation=ValueAnimator.ofInt(from,target);animation.setDuration(270);
+            animation.setInterpolator(new android.view.animation.PathInterpolator(.2f,0f,0f,1f));
+            animation.addUpdateListener(a->{ViewGroup.LayoutParams p=getLayoutParams();p.height=(int)a.getAnimatedValue();setLayoutParams(p);});animation.start();
+        }
         @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e){
-            switch(e.getActionMasked()){
-                case android.view.MotionEvent.ACTION_DOWN:
-                    downY=e.getRawY();downHeight=getHeight();dragging=false;return false;
-                case android.view.MotionEvent.ACTION_MOVE:
-                    if(Math.abs(e.getRawY()-downY)>dp(8)&&e.getY()<dp(75)){
-                        if(settle!=null)settle.cancel();dragging=true;return true;
-                    }
+            if(e.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){startY=e.getRawY();startHeight=getHeight();dragging=false;}
+            if(e.getActionMasked()==android.view.MotionEvent.ACTION_MOVE&&e.getY()<dp(23)&&Math.abs(e.getRawY()-startY)>dp(8)){
+                dragging=true;if(animation!=null)animation.cancel();return true;
             }
             return super.onInterceptTouchEvent(e);
         }
         @Override public boolean onTouchEvent(android.view.MotionEvent e){
             if(!dragging)return super.onTouchEvent(e);
             if(e.getActionMasked()==android.view.MotionEvent.ACTION_MOVE){
-                height(Math.min(expandedHeight(),Math.max(dp(collapsed),downHeight+downY-e.getRawY())));return true;
+                ViewGroup.LayoutParams p=getLayoutParams();p.height=Math.max(small(),Math.min(full(),(int)(startHeight+startY-e.getRawY())));setLayoutParams(p);return true;
             }
             if(e.getActionMasked()==android.view.MotionEvent.ACTION_UP||e.getActionMasked()==android.view.MotionEvent.ACTION_CANCEL){
-                dragging=false;
-                boolean next=getHeight()>(dp(collapsed)+expandedHeight())/2;
-                if(Math.abs(e.getRawY()-downY)>dp(35))next=e.getRawY()<downY;
-                setExpanded(next,true);return true;
+                dragging=false;setExpanded(e.getRawY()<startY,true);return true;
             }
             return true;
         }
+    }
+
+    JSONObject placeJson(Place p){
+        JSONObject o=new JSONObject();
+        try{
+            o.put("id",p.id);o.put("name",p.name);o.put("category",p.category);o.put("address",p.address);
+            o.put("lat",p.lat);o.put("lng",p.lng);o.put("confirmed",p.confirmed);o.put("status",p.status);
+            o.put("hours",p.hours);o.put("osm",p.osm);o.put("osmLink",p.osmLink);o.put("hoursText",p.hoursText);
+            o.put("phone",p.phone);o.put("website",p.website);
+        }catch(Exception ignored){}
+        return o;
+    }
+    List<Place> storedPlaces(String key){
+        List<Place> list=new ArrayList<>();
+        try{
+            JSONArray a=new JSONArray(getSharedPreferences("nearli",MODE_PRIVATE).getString(key,"[]"));
+            for(int i=0;i<a.length();i++)list.add(new Place(a.getJSONObject(i)));
+        }catch(Exception ignored){}
+        return list;
+    }
+    boolean containsPlace(String key,double id){
+        for(Place p:storedPlaces(key))if(p.id==id)return true;return false;
+    }
+    void storePlaces(String key,List<Place> list){
+        JSONArray a=new JSONArray();for(Place p:list)a.put(placeJson(p));
+        getSharedPreferences("nearli",MODE_PRIVATE).edit().putString(key,a.toString()).apply();
+    }
+    void rememberPlace(Place p){
+        List<Place> list=storedPlaces("recentPlaces");list.removeIf(x->x.id==p.id);
+        list.add(0,p);if(list.size()>12)list=new ArrayList<>(list.subList(0,12));
+        storePlaces("recentPlaces",list);
+    }
+    void toggleSaved(Place p){
+        List<Place> list=storedPlaces("savedPlaces");boolean removed=list.removeIf(x->x.id==p.id);
+        if(!removed)list.add(0,p);storePlaces("savedPlaces",list);previewKey="";render();
+        message(removed?"Removed from saved places.":"Place saved.");
+    }
+    void shortcut(int n){
+        if(n==3){ownerEntry();return;}
+        if(n==2){exploreSheet.openMode("saved");return;}
+        String key=n==0?"homePlace":"workPlace",name=n==0?"Home":"Work";
+        List<Place> list=storedPlaces(key);
+        if(!list.isEmpty()){
+            Place p=list.get(0);selected=p;map.center(p.lat,p.lng);render();return;
+        }
+        new AlertDialog.Builder(this).setTitle(tr(name))
+            .setMessage(tr("Save your current location as ")+tr(name)+"?")
+            .setNegativeButton(tr("Cancel"),null).setPositiveButton(tr("Save"),(d,w)->{
+                if(!hasLocation){pendingShortcut=n;requestLocation(false);}else saveShortcut(n);
+            }).show();
+    }
+    void saveShortcut(int n){
+        try{
+            JSONObject o=new JSONObject();o.put("id",n==0?-1:-2);o.put("name",tr(n==0?"Home":"Work"));
+            o.put("category","shops");o.put("address","");o.put("lat",userLat);o.put("lng",userLng);
+            o.put("status","unknown");o.put("confirmed",0);
+            List<Place> list=new ArrayList<>();list.add(new Place(o));storePlaces(n==0?"homePlace":"workPlace",list);
+            message("Place saved.");
+        }catch(Exception ignored){}
+    }
+    void sharePlace(Place p){
+        android.content.Intent send=new android.content.Intent(android.content.Intent.ACTION_SEND);
+        send.setType("text/plain");send.putExtra(android.content.Intent.EXTRA_TEXT,
+            p.displayName()+"\nhttps://www.openstreetmap.org/?mlat="+p.lat+"&mlon="+p.lng);
+        startActivity(android.content.Intent.createChooser(send,tr("Share")));
     }
     void renderNav(){
         if(nav==null)return;nav.removeAllViews();
@@ -853,7 +944,10 @@ public class MainActivity extends Activity {
     void render(){
         if(map==null||resultList==null||search==null)return;
         List<Place> list=visible();
-        if(selected!=null && !list.contains(selected))selected=null;
+        if(selected!=null && !list.contains(selected)){
+            Place match=null;for(Place p:list)if(p.id==selected.id){match=p;break;}
+            if(match!=null)selected=match;else list.add(selected);
+        }
         map.setPlaces(list,selected);
         if(exploreSheet!=null){
             if((selected!=null||picking||routeTarget!=null)&&exploreSheet.expanded)exploreSheet.setExpanded(false,false);
@@ -867,7 +961,7 @@ public class MainActivity extends Activity {
         connection.setTextColor(placeError!=null?AMBER:MUTED);
         if(searchArea!=null){
             boolean noResults=currentQuery()&&!placesLoading&&placeError==null&&list.isEmpty();
-            boolean show=map.localZoom()&&!picking&&selected==null&&(!currentQuery()||placesLoading||placeError!=null||noResults);
+            boolean show=cameraTouched&&map.localZoom()&&!picking&&selected==null&&(exploreSheet==null||!exploreSheet.expanded)&&(!currentQuery()||placesLoading||placeError!=null||noResults);
             searchArea.setVisibility(show&&routeTarget==null?View.VISIBLE:View.GONE);
             searchArea.setText(tr(placesLoading&&currentQuery()?"Finding places…":placeError!=null&&currentQuery()?"Retry":noResults?"No places found · View nearby":"Search this area"));
             searchArea.setEnabled(!placesLoading||!currentQuery());
@@ -876,59 +970,22 @@ public class MainActivity extends Activity {
             mapPreview.setVisibility(selected!=null&&!picking?View.VISIBLE:View.GONE);
             if(selected==null||selected.id!=expandedPlaceId)expandedPlaceId=Double.NaN;
             boolean expanded=selected!=null&&selected.id==expandedPlaceId;
-            String nextKey=selected==null||picking?"":selected.id+"|"+selected.statusLabel()+"|"+selected.displayAddress()+"|"+distanceText(selected)+"|"+expanded;
-            if(!nextKey.equals(previewKey)){
-            previewKey=nextKey;
-            mapPreview.removeAllViews();
-            if(selected!=null&&!picking){
-                if(expanded){
-                    add(mapPreview,expandedPlaceCard(selected),MATCH,WRAP);
-                }else{
-                Place p=selected;LinearLayout card=column();pad(card,16,14,16,16);card.setElevation(dp(7));
-                clickable(card,SURFACE,26,0,()->showDetails(p));add(mapPreview,card,MATCH,WRAP);
-                FrameLayout grip=new FrameLayout(this);View handle=new View(this);bg(handle,LINE,4,0);
-                grip.addView(handle,new FrameLayout.LayoutParams(dp(36),dp(4),Gravity.CENTER));
-                grip.setContentDescription(tr("Expand details"));
-                grip.setOnClickListener(v->showDetails(p));
-                grip.setOnTouchListener(new View.OnTouchListener(){
-                    float start;
-                    public boolean onTouch(View v,android.view.MotionEvent e){
-                        if(e.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){start=e.getRawY();return true;}
-                        if(e.getActionMasked()==android.view.MotionEvent.ACTION_UP){
-                            if(start-e.getRawY()>dp(20))showDetails(p);else v.performClick();return true;
-                        }
-                        return true;
-                    }
-                });
-                add(card,grip,MATCH,24);
-                LinearLayout heading=row();add(card,heading,MATCH,WRAP);
-                Glyph icon=glyph(p.category,ACCENT);bg(icon,SOFT,17,0);add(heading,icon,52,52);
-                LinearLayout text=column();pad(text,12,0,5,0);weight(heading,text);
-                add(text,display(p.displayName(),20),MATCH,WRAP);
-                margin(text,label(distanceText(p),14,MUTED,false),MATCH,WRAP,0,4,0,0);
-                Glyph close=glyph("close",MUTED);close.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-                close.setContentDescription(tr("Close"));clickable(close,PANEL,22,0,()->{selected=null;render();});add(heading,close,44,44);
-                LinearLayout info=row();margin(card,info,MATCH,WRAP,0,10,0,0);
-                TextView status=label(p.statusLabel(),14,statusColor(p),true);pad(status,10,6,10,6);bg(status,PANEL,14,0);
-                add(info,status,WRAP,WRAP);
-                TextView address=label(p.displayAddress(),14,MUTED,false);pad(address,9,0,0,0);weight(info,address);
-                LinearLayout actions=row();margin(card,actions,MATCH,48,0,12,0,0);
-                weight(actions,action("Directions",TEAL,ON_ACCENT,()->beginRoute(p,true)));
-                View gap=new View(this);add(actions,gap,8,1);
-                weight(actions,action("Details",PANEL,TEXT,()->showDetails(p)));
-                if(previewId!=p.id){
-                    previewId=p.id;
-                    if(ValueAnimator.areAnimatorsEnabled()&&!getSharedPreferences("nearli",MODE_PRIVATE).getBoolean("reduceMotion",false)){
-                        card.setTranslationY(dp(60));card.setAlpha(.75f);
-                        card.animate().translationY(0).alpha(1).setDuration(280)
+            String key=selected==null||picking?"":selected.id+"|"+selected.statusLabel()+"|"+distanceText(selected)+"|"+expanded+"|"+containsPlace("savedPlaces",selected.id);
+            if(!key.equals(previewKey)){
+                previewKey=key;mapPreview.removeAllViews();
+                if(selected!=null&&!picking){
+                    View card=expanded?expandedPlaceCard(selected):referencePlaceCard(selected);
+                    add(mapPreview,card,MATCH,WRAP);
+                    if(previewId!=selected.id&&ValueAnimator.areAnimatorsEnabled()&&!getSharedPreferences("nearli",MODE_PRIVATE).getBoolean("reduceMotion",false)){
+                        card.setTranslationY(dp(48));card.setAlpha(.8f);
+                        card.animate().translationY(0).alpha(1).setDuration(260)
                             .setInterpolator(new android.view.animation.PathInterpolator(.2f,0f,0f,1f)).start();
                     }
-                }
-                }
+                    previewId=selected.id;
+                    if(lastRemembered!=selected.id){lastRemembered=selected.id;rememberPlace(selected);}
+                }else previewId=Double.NaN;
             }
-            }
-        }else previewId=Double.NaN;
-        if(selected==null)previewId=Double.NaN;
+        }
         if(page!=1)return;
         shownResults=list;resultAdapter.notifyDataSetChanged();emptyResults.removeAllViews();
         if(list.isEmpty()){
@@ -967,6 +1024,58 @@ public class MainActivity extends Activity {
             .setItems(names,(d,i)->{
                 clearRoute();Place p=places.get(i);map.center(p.lat,p.lng);selected=p;render();
             }).setNegativeButton(tr("Close"),null).show();
+    }
+    LinearLayout iconAction(String icon,String name,int fill,int color,Runnable run){
+        LinearLayout cell=column();cell.setGravity(Gravity.CENTER);
+        clickable(cell,fill,15,0,run);add(cell,glyph(icon,color),23,23);
+        TextView caption=label(name,13,color,true);caption.setGravity(Gravity.CENTER);
+        margin(cell,caption,MATCH,WRAP,0,2,0,0);cell.setContentDescription(tr(name));return cell;
+    }
+    View referencePlaceCard(Place p){
+        LinearLayout sheet=column();bg(sheet,SURFACE,28,LINE);sheet.setElevation(dp(8));pad(sheet,14,4,14,15);
+        FrameLayout grip=new FrameLayout(this);View bar=new View(this);bg(bar,LINE,4,0);
+        grip.addView(bar,new FrameLayout.LayoutParams(dp(36),dp(4),Gravity.CENTER));add(sheet,grip,MATCH,18);
+        grip.setOnClickListener(v->showDetails(p));grip.setContentDescription(tr("Expand details"));
+        grip.setOnTouchListener(new View.OnTouchListener(){
+            float start;
+            public boolean onTouch(View v,android.view.MotionEvent e){
+                if(e.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){start=e.getRawY();return true;}
+                if(e.getActionMasked()==android.view.MotionEvent.ACTION_UP){
+                    if(start-e.getRawY()>dp(20))showDetails(p);else v.performClick();return true;
+                }
+                return true;
+            }
+        });
+        LinearLayout head=row();add(sheet,head,MATCH,48);
+        Glyph share=glyph("share",ACCENT);clickable(share,PANEL,22,0,()->sharePlace(p));
+        share.setContentDescription(tr("Share"));add(head,share,40,40);
+        LinearLayout title=column();title.setGravity(Gravity.CENTER);weight(head,title);
+        TextView name=display(p.displayName(),21);name.setGravity(Gravity.CENTER);add(title,name,MATCH,WRAP);
+        TextView sub=label(p.displayAddress(),13,MUTED,false);sub.setGravity(Gravity.CENTER);sub.setSingleLine(true);add(title,sub,MATCH,WRAP);
+        Glyph close=glyph("close",MUTED);clickable(close,PANEL,22,0,()->{selected=null;render();});
+        close.setContentDescription(tr("Close"));add(head,close,40,40);
+        LinearLayout actions=row();margin(sheet,actions,MATCH,54,0,9,0,0);
+        weight(actions,iconAction("walk",distanceText(p),ACCENT,ON_ACCENT,()->beginRoute(p,true)));
+        View gap=new View(this);add(actions,gap,6,1);
+        LinearLayout call=iconAction("call","Call",PANEL,ACCENT,()->dialPlace(p));
+        if(p.phone.isEmpty()){call.setAlpha(.5f);call.setEnabled(false);}weight(actions,call);
+        gap=new View(this);add(actions,gap,6,1);
+        weight(actions,iconAction("bookmark",containsPlace("savedPlaces",p.id)?"Saved":"Save",PANEL,ACCENT,()->toggleSaved(p)));
+        LinearLayout stats=row();margin(sheet,stats,MATCH,58,0,8,0,5);
+        String[] captions={"Hours","Distance","Updated by"};
+        String[] values={p.statusLabel(),distanceText(p),tr(p.osm?"Unconfirmed":"Owner")};
+        for(int i=0;i<3;i++){
+            LinearLayout col=column();col.setGravity(Gravity.CENTER);
+            clickable(col,Color.TRANSPARENT,8,0,()->showDetails(p));
+            TextView a=label(captions[i],12,MUTED,false);a.setGravity(Gravity.CENTER);add(col,a,MATCH,WRAP);
+            TextView b=label(values[i],15,i==0?statusColor(p):TEXT,true);b.setGravity(Gravity.CENTER);add(col,b,MATCH,WRAP);
+            weight(stats,col);
+            if(i<2){View line=new View(this);line.setBackgroundColor(LINE);add(stats,line,1,32);}
+        }
+        LinearLayout photo=column();photo.setGravity(Gravity.CENTER);bg(photo,PANEL,17,0);
+        add(photo,label("No photo yet",15,MUTED,false),WRAP,WRAP);
+        photo.setOnClickListener(v->showDetails(p));margin(sheet,photo,MATCH,100,0,3,0,0);
+        return sheet;
     }
     void showDetails(Place p){
         selected=p;expandedPlaceId=p.id;render();
@@ -1081,23 +1190,36 @@ public class MainActivity extends Activity {
         if(routePanel==null||routeTarget==null)return;
         routePanel.removeAllViews();routePanel.setVisibility(View.VISIBLE);
         if(guiding&&routeResult!=null&&guidanceSnapshot!=null){renderGuidance();return;}
+        bg(routePanel,SURFACE,28,LINE);pad(routePanel,15,5,15,15);routePanel.setElevation(dp(8));
+        FrameLayout grip=new FrameLayout(this);View bar=new View(this);bg(bar,LINE,4,0);
+        grip.addView(bar,new FrameLayout.LayoutParams(dp(36),dp(4),Gravity.CENTER));add(routePanel,grip,MATCH,18);
         LinearLayout head=row();add(routePanel,head,MATCH,WRAP);
-        weight(head,label(routeTarget.displayName(),18,TEXT,true));
-        add(head,action("Clear route",PANEL,TEXT,()->{clearRoute();render();}),WRAP,44);
-        margin(routePanel,label(tr(routeWalking?"Walking":"Driving")+"  ·  "+detail,15,MUTED,false),MATCH,WRAP,0,5,0,0);
+        Glyph share=glyph("share",ACCENT);clickable(share,PANEL,22,0,()->sharePlace(routeTarget));
+        share.setContentDescription(tr("Share"));add(head,share,40,40);
+        LinearLayout title=column();title.setGravity(Gravity.CENTER);weight(head,title);
+        TextView heading=display("Directions",21);heading.setGravity(Gravity.CENTER);add(title,heading,MATCH,WRAP);
+        TextView destination=label(routeTarget.displayName(),14,MUTED,false);destination.setGravity(Gravity.CENTER);add(title,destination,MATCH,WRAP);
+        Glyph close=glyph("close",MUTED);clickable(close,PANEL,22,0,()->{clearRoute();render();});
+        close.setContentDescription(tr("Clear route"));add(head,close,40,40);
         LinearLayout actions=row();margin(routePanel,actions,MATCH,WRAP,0,8,0,0);
         Place target=routeTarget;
         if(error){
+            add(routePanel,label(detail,15,MUTED,false),MATCH,WRAP);
             weight(actions,action("Retry",PANEL,TEXT,()->beginRoute(target,routeWalking)));
         }else{
-            weight(actions,action("Walk",routeWalking?TEAL:PANEL,routeWalking?ON_ACCENT:TEXT,()->beginRoute(target,true)));
-            View gap=new View(this);add(actions,gap,6,1);
-            weight(actions,action("Drive",!routeWalking?TEAL:PANEL,!routeWalking?ON_ACCENT:TEXT,()->beginRoute(target,false)));
+            bg(actions,PANEL,22,0);pad(actions,3,3,3,3);
+            weight(actions,action("Walk",routeWalking?SURFACE:Color.TRANSPARENT,TEXT,()->{if(!routeWalking)beginRoute(target,true);}));
+            weight(actions,action("Drive",!routeWalking?SURFACE:Color.TRANSPARENT,TEXT,()->{if(routeWalking)beginRoute(target,false);}));
             if(routeResult!=null&&!routeResult.steps.isEmpty()){
-                if(Words.arabic)margin(routePanel,label("Route instructions are provided in English.",13,MUTED,false),MATCH,WRAP,0,6,0,0);
-                margin(routePanel,action("View steps",PANEL,TEXT,this::showRouteSteps),MATCH,46,0,7,0,0);
-                margin(routePanel,action("Start guidance",TEAL,ON_ACCENT,this::startGuidance),MATCH,48,0,6,0,0);
-            }
+                LinearLayout summary=row();bg(summary,PANEL,18,0);pad(summary,14,10,10,10);
+                margin(routePanel,summary,MATCH,68,0,9,0,0);
+                LinearLayout details=column();weight(summary,details);
+                long minutes=Math.max(1,Math.round(routeResult.seconds/60));
+                add(details,display(Words.number(minutes,0)+(Words.arabic?" دقيقة":" min"),22),MATCH,WRAP);
+                add(details,label(Words.number(routeResult.kilometers,1)+(Words.arabic?" كم":" km"),14,MUTED,false),MATCH,WRAP);
+                TextView go=action("Go",GREEN,ON_ACCENT,this::startGuidance);bg(go,GREEN,24,0);add(summary,go,62,46);
+                margin(routePanel,action("View steps",Color.TRANSPARENT,ACCENT,this::showRouteSteps),MATCH,40,0,4,0,0);
+            }else margin(routePanel,label(detail,15,MUTED,false),MATCH,WRAP,0,8,0,0);
         }
     }
     void showRouteSteps(){
@@ -1267,6 +1389,7 @@ public class MainActivity extends Activity {
             setDraftLocation(l.getLatitude(),l.getLongitude());showShopForm();return;
         }
         hasLocation=true;locationUnavailable=false;latestLocation=l;userLat=l.getLatitude();userLng=l.getLongitude();
+        if(pendingShortcut>=0){int n=pendingShortcut;pendingShortcut=-1;saveShortcut(n);}
         awaitingPrecise=l.hasAccuracy()&&l.getAccuracy()>100;
         map.setUserLocation(userLat,userLng,l.hasAccuracy()?l.getAccuracy():1000);
         startTracking();
@@ -1314,7 +1437,7 @@ public class MainActivity extends Activity {
         if(count==0)trackingLocation=null;
     }
     void locationFailed(boolean forShop,boolean automatic){
-        stopLocation();pendingRoute=null;if(isFinishing()||isDestroyed())return;
+        stopLocation();pendingRoute=null;pendingShortcut=-1;if(isFinishing()||isDestroyed())return;
         if(!forShop){locationUnavailable=true;render();}
         if(forShop&&draft!=null){message("Could not get a precise location. Try again outdoors.");showShopForm();}
         else if(!automatic){
@@ -1340,7 +1463,7 @@ public class MainActivity extends Activity {
             if(locationForShop&&checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){
                 message("Precise location required");if(draft!=null)showShopForm();
             }else if(hasLocationPermission())locate(false);
-            else {pendingRoute=null;message("Location permission was declined.");if(locationForShop && draft!=null)showShopForm();}
+            else {pendingRoute=null;pendingShortcut=-1;message("Location permission was declined.");if(locationForShop && draft!=null)showShopForm();}
         } else if(code==42){
             if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
                 message("Notifications are disabled. You can confirm status in the owner workspace.");

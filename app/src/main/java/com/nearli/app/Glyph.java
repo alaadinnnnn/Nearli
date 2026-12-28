@@ -24,6 +24,11 @@ final class Glyph extends View {
         Paint p=new Paint(1); p.setColor(color); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.9f);
         p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
         switch(name) {
+            case "home": line(c,p,3,11,12,3,21,11);line(c,p,5,10,5,21,19,21,19,10);line(c,p,10,21,10,15,14,15,14,21);break;
+            case "work": line(c,p,3,8,21,8,21,20,3,20,3,8);line(c,p,8,8,8,4,16,4,16,8);line(c,p,3,13,21,13);break;
+            case "bookmark": line(c,p,6,3,18,3,18,21,12,17,6,21,6,3);break;
+            case "call": line(c,p,5,3,9,3,11,8,8,11,13,16,16,13,21,15,21,19,18,21,12,19,5,12,3,6,5,3);break;
+            case "share": line(c,p,12,15,12,2,7,7);line(c,p,12,2,17,7);line(c,p,5,10,5,21,19,21,19,10);break;
             case "close": line(c,p,7,7,17,17);line(c,p,17,7,7,17);break;
             case "turnRight": line(c,p,5,21,5,13,7,9,11,7,20,7);line(c,p,15,2,20,7,15,12);break;
             case "turnLeft": line(c,p,19,21,19,13,17,9,13,7,4,7);line(c,p,9,2,4,7,9,12);break;

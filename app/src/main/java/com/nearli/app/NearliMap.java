@@ -57,6 +57,10 @@ final class NearliMap extends View {
     private final Paint routePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final android.graphics.PorterDuffColorFilter accentIconTint=
         new android.graphics.PorterDuffColorFilter(MainActivity.ON_ACCENT,android.graphics.PorterDuff.Mode.SRC_IN);
+    private final android.graphics.PorterDuffColorFilter markerTint=
+        new android.graphics.PorterDuffColorFilter(MainActivity.ACCENT,android.graphics.PorterDuff.Mode.SRC_IN);
+    private final android.graphics.PorterDuffColorFilter darkMarkerTint=
+        new android.graphics.PorterDuffColorFilter(0xff9ecbff,android.graphics.PorterDuff.Mode.SRC_IN);
     private final android.graphics.Path routePath=new android.graphics.Path();
     private double routeOriginX,routeOriginY;
     private boolean hasRoute;
@@ -440,15 +444,22 @@ final class NearliMap extends View {
                 c.drawText(Integer.toString(group.members.size()),x,baseline,paint);continue;
             }
             Marker m=group.members.get(0);
-            boolean active=selected!=null&&selected.id==m.place.id;float r=active?15+4*selectionProgress:15;
+            boolean active=selected!=null&&selected.id==m.place.id;float r=active?17+3*selectionProgress:16;
             paint.setStyle(Paint.Style.FILL);
-            if(active){paint.setColor((MainActivity.ACCENT&0x00ffffff)|0x55000000);c.drawCircle(x,y,25,paint);}
-            paint.setColor(darkMap?0xff263238:0xfffffdf7);c.drawCircle(x,y,r+2,paint);
-            boolean open=m.place.liveStatus().equals("open");
-            paint.setColor(open?MainActivity.TEAL:0xff52675e);c.drawCircle(x,y,r,paint);
-            if(open)paint.setColorFilter(accentIconTint);
-            dest.set(x-r*.67f,y-r*.67f,x+r*.67f,y+r*.67f);paint.setColor(Color.WHITE);c.drawBitmap(m.icon,null,dest,paint);
+            paint.setColor(0x33000000);c.drawRoundRect(x-r-1,y-r+2,x+r+1,y+r+3,10,10,paint);
+            paint.setColor(darkMap?0xff344b60:0xffdcecff);c.drawRoundRect(x-r,y-r,x+r,y+r,10,10,paint);
+            if(active){paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.7f);
+                paint.setColor(darkMap?0xff9ecbff:Color.WHITE);c.drawRoundRect(x-r,y-r,x+r,y+r,10,10,paint);paint.setStyle(Paint.Style.FILL);}
+            paint.setColorFilter(darkMap?darkMarkerTint:markerTint);
+            dest.set(x-r*.60f,y-r*.60f,x+r*.60f,y+r*.60f);paint.setColor(Color.WHITE);c.drawBitmap(m.icon,null,dest,paint);
             paint.setColorFilter(null);
+            if(active){
+                paint.setTypeface(mapFont);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(12);
+                String name=m.place.displayName();float labelY=y+r+15;
+                paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(3);paint.setColor(darkMap?0xff263238:0xfff5f4ed);
+                c.drawText(name,x,labelY,paint);paint.setStyle(Paint.Style.FILL);paint.setColor(darkMap?0xff9ecbff:MainActivity.ACCENT);
+                c.drawText(name,x,labelY,paint);
+            }
         }
         if(picking){paint.setColor(MainActivity.ACCENT);paint.setStrokeWidth(3);c.drawLine(w/2-9,h/2,w/2+9,h/2,paint);c.drawLine(w/2,h/2-9,w/2,h/2+9,paint);}
         c.restore();
