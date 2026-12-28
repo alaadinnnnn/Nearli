@@ -6,9 +6,19 @@ import android.graphics.Color;
 
 final class ThemePalette {
     static final String[] NAMES={"Jade","Ocean","Sky","Indigo","Violet","Plum","Rose","Coral",
-        "Copper","Amber","Olive","Forest","Teal","Slate","Graphite","Berry","Nightfall","Daylight"};
+        "Copper","Amber","Olive","Forest","Teal","Slate","Graphite","Berry","Nightfall","Daylight","System Blue"};
     static final int[] COLORS={0xff28634f,0xff215d84,0xff285f9e,0xff454a92,0xff6c4391,0xff804374,0xff9a3d62,0xff9a4637,
-        0xff854d32,0xff775514,0xff546329,0xff326240,0xff1b6467,0xff445c75,0xff505964,0xff863c55,0xff49777a,0xff1769c2};
+        0xff854d32,0xff775514,0xff546329,0xff326240,0xff1b6467,0xff445c75,0xff505964,0xff863c55,0xff49777a,0xff1769c2,0xff0066cc};
+    static void initializeSystemBlue(Context c){
+        android.content.SharedPreferences prefs=c.getSharedPreferences("nearli",Context.MODE_PRIVATE);
+        if(!prefs.getBoolean("systemBlueInitialized",false)){
+            // Migrate the previous automatic default while retaining other saved colors and modes.
+            android.content.SharedPreferences.Editor e=prefs.edit().putBoolean("systemBlueInitialized",true);
+            if(!prefs.contains("themeColor") || prefs.getInt("themeColor",0)==17 && prefs.getBoolean("daylightInitialized",false))
+                e.putInt("themeColor",18);
+            e.apply();
+        }
+    }
     static void initializeDaylight(Context c){
         android.content.SharedPreferences prefs=c.getSharedPreferences("nearli",Context.MODE_PRIVATE);
         if(!prefs.getBoolean("daylightInitialized",false)){
@@ -33,7 +43,7 @@ final class ThemePalette {
             (c.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES);
     }
     static int index(Context c){
-        int i=c.getSharedPreferences("nearli",Context.MODE_PRIVATE).getInt("themeColor",0);
+        int i=c.getSharedPreferences("nearli",Context.MODE_PRIVATE).getInt("themeColor",18);
         return i>=0&&i<COLORS.length?i:0;
     }
     static void apply(Context c){
@@ -41,6 +51,21 @@ final class ThemePalette {
         int accent=dark?(index==16?0xffa0c5c3:blend(base,Color.WHITE,.44f)):base;
         MainActivity.TEAL=MainActivity.ACCENT=accent;
         MainActivity.ON_ACCENT=dark?0xff203034:Color.WHITE;
+        if(index==18){
+            MainActivity.TEAL=MainActivity.ACCENT=dark?0xff2997ff:0xff0066cc;
+            MainActivity.ON_ACCENT=dark?0xff071a2e:Color.WHITE;
+            MainActivity.BG=dark?0xff000000:0xfff5f5f7;
+            MainActivity.SURFACE=dark?0xff272729:0xffffffff;
+            MainActivity.PANEL=dark?0xff343436:0xfff0f0f2;
+            MainActivity.LINE=dark?0xff48484a:0xffdedee2;
+            MainActivity.TEXT=dark?0xfff5f5f7:0xff1d1d1f;
+            MainActivity.MUTED=dark?0xffb8b8bd:0xff59595f;
+            MainActivity.GREEN=dark?0xff63d38a:0xff237a3b;
+            MainActivity.RED=dark?0xffff9a9e:0xffb32632;
+            MainActivity.AMBER=dark?0xffe6c27b:0xff795a21;
+            MainActivity.SOFT=dark?0xff263b50:0xffe2efff;
+            return;
+        }
         if(index==17){
             MainActivity.TEAL=MainActivity.ACCENT=dark?0xff8fc3ff:0xff1769c2;
             MainActivity.ON_ACCENT=dark?0xff10243b:Color.WHITE;

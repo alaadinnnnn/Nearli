@@ -126,7 +126,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onCreate(Bundle state) {
-        ThemePalette.initializeDaylight(this);
+        ThemePalette.initializeSystemBlue(this);
         boolean dark=ThemePalette.dark(this);
         setTheme(dark?R.style.AppThemeDark:R.style.AppTheme);
         ThemePalette.apply(this);
@@ -213,11 +213,11 @@ public class MainActivity extends Activity {
         TextView t=label(s,size,TEXT,false);
         t.setTypeface(Build.VERSION.SDK_INT>=28?Typeface.create(Typeface.create("sans-serif",Typeface.NORMAL),600,false):
             Typeface.create("sans-serif-medium",Typeface.NORMAL));
-        if(!Words.arabic)t.setLetterSpacing(-.025f);return t;
+        if(!Words.arabic)t.setLetterSpacing(-.02f);return t;
     }
     Glyph glyph(String name,int color){return new Glyph(this,name,color);}
     TextView action(String s,int color,int text,Runnable run){
-        TextView t=label(s,15,text,true);t.setGravity(Gravity.CENTER);pad(t,12,10,12,10);clickable(t,color,14,0,run);return t;
+        TextView t=label(s,16,text,true);t.setGravity(Gravity.CENTER);pad(t,14,10,14,10);clickable(t,color,24,0,run);return t;
     }
     FrameLayout.LayoutParams frame(int w,int h,int gravity,int x,int y){
         FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dim(w),dim(h),gravity);
@@ -265,7 +265,7 @@ public class MainActivity extends Activity {
             }
         });
         mapFrame.addView(map,new FrameLayout.LayoutParams(MATCH,MATCH));
-        LinearLayout tools=column();glass(tools,24,false);tools.setElevation(dp(5));
+        LinearLayout tools=column();glass(tools,24,false);tools.setElevation(dp(3));
         mapFrame.addView(tools,frame(48,WRAP,Gravity.TOP|Gravity.RIGHT,12,12));
         tool(tools,"map","Switch map perspective",()->map.toggle3D());
         tool(tools,"locate","Use my location",()->requestLocation(false));
@@ -354,7 +354,7 @@ public class MainActivity extends Activity {
             clearRoute();Place p=shownResults.get(position);selected=p;map.center(p.lat,p.lng);showPage(0);render();
         });
         buildSettings();
-        nav=row();glass(nav,30,false);nav.setElevation(dp(10));pad(nav,8,4,8,4);
+        nav=row();glass(nav,30,false);nav.setElevation(dp(4));pad(nav,8,4,8,4);
         pages.addView(nav,wideFrame(66,Gravity.BOTTOM|Gravity.LEFT,14,9));
         renderChips();showPage(0);
     }
@@ -470,7 +470,7 @@ public class MainActivity extends Activity {
         private TextView resultsTitle;
         private final Runnable searchDelay=()->{if(expanded&&input!=null)loadPlaces();};
         ExploreSheet(){
-            super(MainActivity.this);setOrientation(VERTICAL);bg(this,SURFACE,28,LINE);setClipToOutline(true);setElevation(dp(8));
+            super(MainActivity.this);setOrientation(VERTICAL);glass(this,28,false);setClipToOutline(true);setElevation(dp(4));
             populate(false);
         }
         int small(){return dp(158);}
@@ -487,7 +487,7 @@ public class MainActivity extends Activity {
             grip.setContentDescription(tr("Expand or collapse nearby places"));
             grip.setOnClickListener(v->setExpanded(!expanded,true));add(this,grip,MATCH,23);
             LinearLayout top=row();pad(top,14,0,14,0);add(this,top,MATCH,48);
-            LinearLayout field=row();bg(field,PANEL,22,0);pad(field,10,0,10,0);
+            LinearLayout field=row();bg(field,PANEL,24,0);pad(field,12,0,12,0);
             top.addView(field,new LinearLayout.LayoutParams(0,MATCH,1));
             add(field,glyph("search",MUTED),22,22);
             if(expanded){
@@ -519,7 +519,7 @@ public class MainActivity extends Activity {
                 clickable(field,PANEL,22,0,()->{mode="nearby";setExpanded(true,true);focusSearch();});
             }
             if(!expanded){
-                margin(this,display("Nearby places",19),MATCH,WRAP,16,9,16,2);
+                margin(this,display("Nearby places",22),MATCH,WRAP,16,10,16,4);
                 compactResults=column();pad(compactResults,14,0,14,5);
                 add(this,compactResults,MATCH,WRAP);updateRows();
             }else{
@@ -541,14 +541,14 @@ public class MainActivity extends Activity {
             content.removeAllViews();
             margin(content,display(mode.equals("saved")?"Saved":mode.equals("nearby")?"Find nearby":mode,20),MATCH,WRAP,0,0,0,8);
             if(mode.equals("nearby")){
-                LinearLayout grid=column();bg(grid,PANEL,18,0);pad(grid,8,6,8,6);add(content,grid,MATCH,WRAP);
+                LinearLayout grid=column();bg(grid,SURFACE,20,LINE);pad(grid,8,6,8,6);add(content,grid,MATCH,WRAP);
                 int[] indexes={0,1,2,7,5,6};
                 for(int j=0;j<indexes.length;j+=2){
-                    LinearLayout line=row();add(grid,line,MATCH,47);
+                    LinearLayout line=row();add(grid,line,MATCH,52);
                     for(int k=0;k<2;k++){
                         int n=indexes[j+k];LinearLayout cell=row();pad(cell,5,0,3,0);
                         clickable(cell,category==n?SOFT:Color.TRANSPARENT,12,0,()->chooseCategory(n));
-                        Glyph icon=glyph(Place.KEYS[n],ACCENT);bg(icon,SOFT,10,0);add(cell,icon,32,32);
+                        Glyph icon=glyph(Place.KEYS[n],ACCENT);bg(icon,SOFT,12,0);add(cell,icon,36,36);
                         TextView name=label(Place.LABELS[n],15,TEXT,true);pad(name,8,0,0,0);weight(cell,name);
                         line.addView(cell,new LinearLayout.LayoutParams(0,MATCH,1));
                     }
@@ -629,7 +629,8 @@ public class MainActivity extends Activity {
             if(animation!=null)animation.cancel();
             if(!value)handler.removeCallbacks(searchDelay);
             if(value&&page==0){page=1;renderNav();}
-            expanded=value;if(!value){hideKeyboard();mode="nearby";input=null;results=null;}
+            expanded=value;if(value)bg(this,SURFACE,28,LINE);else glass(this,28,false);
+            if(!value){hideKeyboard();mode="nearby";input=null;results=null;}
             populate(false);
             ViewGroup.LayoutParams lp=getLayoutParams();if(lp==null)return;
             int target=value?full():small();
@@ -741,8 +742,8 @@ public class MainActivity extends Activity {
             });
             item.setContentDescription(tr(names[i]));item.setSelected(active);
             LinearLayout icon=column();icon.setGravity(Gravity.CENTER);
-            if(active)bg(icon,SOFT,18,0);
-            add(icon,glyph(icons[i],active?ACCENT:MUTED),34,34);add(item,icon,68,46);
+            if(active)bg(icon,SOFT,24,0);
+            add(icon,glyph(icons[i],active?ACCENT:MUTED),36,36);add(item,icon,72,48);
             if(active&&previousPage!=-1&&previousPage!=page&&ValueAnimator.areAnimatorsEnabled()&&
                 !getSharedPreferences("nearli",MODE_PRIVATE).getBoolean("reduceMotion",false)){
                 icon.setScaleX(.88f);icon.setScaleY(.88f);
@@ -756,7 +757,7 @@ public class MainActivity extends Activity {
         settingsPage=new ScrollView(this);settingsPage.setFillViewport(true);
         FrameLayout.LayoutParams settingsLayout=new FrameLayout.LayoutParams(MATCH,MATCH);settingsLayout.bottomMargin=dp(82);pages.addView(settingsPage,settingsLayout);
         LinearLayout body=column();pad(body,18,22,18,24);settingsPage.addView(body);
-        add(body,display("Settings",30),MATCH,WRAP);
+        add(body,display("Settings",32),MATCH,WRAP);
         margin(body,label("Appearance",16,ACCENT,true),MATCH,WRAP,0,22,0,9);
         appearanceControls(body);
         settingRow(body,"Language","English / العربية","",this::languagePicker);
@@ -778,8 +779,8 @@ public class MainActivity extends Activity {
         margin(body,label("Map data © OpenStreetMap contributors",13,MUTED,false),MATCH,WRAP,0,16,0,0);
     }
     void settingRow(LinearLayout body,String title,String subtitle,String icon,Runnable run){
-        LinearLayout item=row();pad(item,13,10,10,10);clickable(item,SURFACE,14,LINE,run);
-        if(!icon.isEmpty()){add(item,glyph(icon,ACCENT),26,26);}
+        LinearLayout item=row();pad(item,14,12,12,12);clickable(item,SURFACE,18,LINE,run);
+        if(!icon.isEmpty()){Glyph symbol=glyph(icon,ACCENT);bg(symbol,SOFT,12,0);add(item,symbol,36,36);}
         LinearLayout text=column();pad(text,icon.isEmpty()?0:10,0,5,0);weight(item,text);
         add(text,label(title,17,TEXT,true),MATCH,WRAP);margin(text,label(subtitle,14,MUTED,false),MATCH,WRAP,0,3,0,0);
         add(item,glyph("arrow",MUTED),22,22);margin(body,item,MATCH,WRAP,0,8,0,0);
@@ -903,7 +904,7 @@ public class MainActivity extends Activity {
 
     void tool(LinearLayout tools,String icon,String desc,Runnable run){
         if(tools.getChildCount()>0)separator(tools);
-        Glyph b=glyph(icon,TEXT);b.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);b.setContentDescription(tr(desc));
+        Glyph b=glyph(icon,ACCENT);b.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);b.setContentDescription(tr(desc));
         clickable(b,Color.TRANSPARENT,0,0,run);add(tools,b,48,48);
     }
     void separator(LinearLayout parent){
@@ -1158,12 +1159,12 @@ public class MainActivity extends Activity {
     }
     LinearLayout iconAction(String icon,String name,int fill,int color,Runnable run){
         LinearLayout cell=column();cell.setGravity(Gravity.CENTER);
-        clickable(cell,fill,15,0,run);add(cell,glyph(icon,color),23,23);
+        clickable(cell,fill,22,0,run);add(cell,glyph(icon,color),25,25);
         TextView caption=label(name,13,color,true);caption.setGravity(Gravity.CENTER);
         margin(cell,caption,MATCH,WRAP,0,2,0,0);cell.setContentDescription(tr(name));return cell;
     }
     View referencePlaceCard(Place p){
-        LinearLayout sheet=column();bg(sheet,SURFACE,28,LINE);sheet.setElevation(dp(8));pad(sheet,14,4,14,15);
+        LinearLayout sheet=column();glass(sheet,28,false);sheet.setElevation(dp(4));pad(sheet,16,4,16,16);
         FrameLayout grip=new FrameLayout(this);View bar=new View(this);bg(bar,LINE,4,0);
         grip.addView(bar,new FrameLayout.LayoutParams(dp(36),dp(4),Gravity.CENTER));add(sheet,grip,MATCH,18);
         grip.setOnClickListener(v->showDetails(p));grip.setContentDescription(tr("Expand details"));
@@ -1199,7 +1200,11 @@ public class MainActivity extends Activity {
             LinearLayout col=column();col.setGravity(Gravity.CENTER);
             clickable(col,Color.TRANSPARENT,8,0,()->showDetails(p));
             TextView a=label(captions[i],12,MUTED,false);a.setGravity(Gravity.CENTER);add(col,a,MATCH,WRAP);
-            TextView b=label(values[i],15,i==0?statusColor(p):TEXT,true);b.setGravity(Gravity.CENTER);add(col,b,MATCH,WRAP);
+            TextView b=label(values[i],15,i==0?statusColor(p):TEXT,true);b.setGravity(Gravity.CENTER);
+            if(i==0){
+                bg(b,ThemePalette.blend(SURFACE,statusColor(p),ThemePalette.dark(this)?.18f:.09f),14,0);
+                pad(b,10,4,10,4);margin(col,b,WRAP,WRAP,0,2,0,0);
+            }else add(col,b,MATCH,WRAP);
             weight(stats,col);
             if(i<2){View line=new View(this);line.setBackgroundColor(LINE);add(stats,line,1,32);}
         }
@@ -1226,7 +1231,7 @@ public class MainActivity extends Activity {
         }
     }
     View expandedPlaceCard(Place p){
-        LinearLayout sheet=column();bg(sheet,SURFACE,26,LINE);sheet.setElevation(dp(8));
+        LinearLayout sheet=column();bg(sheet,SURFACE,28,LINE);sheet.setElevation(dp(4));
         FrameLayout grip=new FrameLayout(this);add(sheet,grip,MATCH,28);
         View handle=new View(this);bg(handle,LINE,4,0);
         grip.addView(handle,new FrameLayout.LayoutParams(dp(38),dp(4),Gravity.CENTER));
@@ -1411,7 +1416,7 @@ public class MainActivity extends Activity {
         if(routePanel==null||routeTarget==null)return;
         routePanel.removeAllViews();routePanel.setVisibility(View.VISIBLE);
         if(guiding&&routeResult!=null&&guidanceSnapshot!=null){renderGuidance();return;}
-        bg(routePanel,SURFACE,28,LINE);pad(routePanel,15,5,15,15);routePanel.setElevation(dp(8));
+        glass(routePanel,28,false);pad(routePanel,16,5,16,16);routePanel.setElevation(dp(4));
         FrameLayout grip=new FrameLayout(this);View bar=new View(this);bg(bar,LINE,4,0);
         grip.addView(bar,new FrameLayout.LayoutParams(dp(36),dp(4),Gravity.CENTER));add(routePanel,grip,MATCH,18);
         LinearLayout head=row();add(routePanel,head,MATCH,WRAP);
@@ -1429,7 +1434,7 @@ public class MainActivity extends Activity {
             weight(actions,action("Retry",PANEL,TEXT,()->beginRoute(target,routeWalking)));
         }else{
             bg(actions,PANEL,22,0);pad(actions,3,3,3,3);
-            int chosen=ThemePalette.dark(this)?0xff3d4651:0xffd2dbe5;
+            int chosen=SURFACE;
             weight(actions,action("Walk",routeWalking?chosen:Color.TRANSPARENT,TEXT,()->{if(!routeWalking)beginRoute(target,true);}));
             weight(actions,action("Drive",!routeWalking?chosen:Color.TRANSPARENT,TEXT,()->{if(routeWalking)beginRoute(target,false);}));
             if(routeResult!=null&&!routeResult.steps.isEmpty()){

@@ -53,7 +53,7 @@ final class MapRasterCache {
                 float offsetX=(x&(divisions-1))*256f,offsetY=(y&(divisions-1))*256f;
                 float size=256f*divisions;
                 Bitmap ground=Bitmap.createBitmap(RESOLUTION,RESOLUTION,Bitmap.Config.ARGB_8888);
-                ground.eraseColor(dark?0xff263238:0xffeeeee8);
+                ground.eraseColor(dark?0xff25282c:0xffeeede8);
                 Canvas c=new Canvas(ground);c.scale(RESOLUTION/256f,RESOLUTION/256f);
                 Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
                 tile.draw(c,paint,-offsetX,-offsetY,size,z,dark,false);

@@ -232,14 +232,14 @@ final class VectorTile {
             switch(f.layer){
                 case "landcover":
                     col=is(f.kind,"wood","forest","grass","grassland","farmland")?
-                        color(dark,0xffd6e6cf,0xff30473e):color(dark,0xffe9ece3,0xff2b383b);break;
+                        color(dark,0xffd1e6c5,0xff283c34):color(dark,0xffe9e9e3,0xff292d30);break;
                 case "landuse":
                     col=is(f.kind,"forest","grass","meadow","recreation_ground","cemetery")?
-                        color(dark,0xffd6e8cd,0xff30473e):
+                        color(dark,0xffd1e6c5,0xff283c34):
                         is(f.kind,"industrial","commercial","retail")?color(dark,0xffe8e5de,0xff343b40):
-                        color(dark,0xffeeeee8,0xff303a3e);break;
-                case "park":col=color(dark,0xffcde4c8,0xff304b40);break;
-                case "water":col=color(dark,0xffadd5e9,0xff263f4c);break;
+                        color(dark,0xffeeede8,0xff25282c);break;
+                case "park":col=color(dark,0xffcce3bd,0xff293e35);break;
+                case "water":col=color(dark,0xffafd8ed,0xff203c4c);break;
                 case "building":
                     if(extruded)continue;
                     if(z<13)continue;col=color(dark,0xffd6d3ca,0xff3d494e);break;
