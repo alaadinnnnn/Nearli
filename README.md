@@ -22,7 +22,9 @@ For shared accounts and listings, host the included Node.js backend and set `nea
 
 The map loads OpenFreeMap vector tiles based on OpenStreetMap data. Roads, land and buildings are rendered into cached tiles on background workers, while labels are drawn at screen resolution. Light and dark map styles are supported. The map caches viewed tiles and supports pinch zoom and momentum. Internet access is required for uncached areas. OpenStreetMap place search uses the configured Overpass service. Building detail depends on the available map data and varies by area.
 
-The map has a floating search panel, map controls and a place card with directions. Tap the search field or drag the handle to reveal categories and recent places. Home and Work save the current location on the device, Saved opens bookmarked places, and Add opens the owner workspace. Select a place for its actions and status. Tap the hours or swipe up on the handle for weekly hours. The map remains available behind the panels. The profile button opens settings.
+The Map, Nearby and Settings tabs remain visible during normal browsing. Nearby opens a floating panel over the map. Tap the search field or drag the handle to reveal categories and recent places. Select a place for its actions and status. Tap the hours or swipe up on the handle for weekly hours.
+
+In-app icons come from [Lucide 0.468.0](https://lucide.dev/license). The license and copyright notices are included in `app/src/main/assets/licenses/lucide.txt`. The Android vector resources are derived from the corresponding Lucide SVGs.
 
 The browsing interactions draw on the [Apple Maps user guide](https://support.apple.com/guide/iphone/iphbaf51b2c0/ios) and Apple's [map](https://developer.apple.com/design/human-interface-guidelines/maps), [sheet](https://developer.apple.com/design/human-interface-guidelines/sheets) and [motion](https://developer.apple.com/design/human-interface-guidelines/motion) guidance. Nearli uses native Android views and its existing map renderer.
 

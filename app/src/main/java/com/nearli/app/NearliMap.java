@@ -236,7 +236,7 @@ final class NearliMap extends View {
             Bitmap icon=icons.get(p.category);
             if(icon==null){
                 icon=Bitmap.createBitmap(32,32,Bitmap.Config.ARGB_8888);
-                Canvas c=new Canvas(icon);c.scale(32/24f,32/24f);Glyph.draw(c,p.category,Color.WHITE);
+                Canvas c=new Canvas(icon);c.scale(32/24f,32/24f);Glyph.draw(getContext(),c,p.category,Color.WHITE);
                 icons.put(p.category,icon);
             }
             markers.add(new Marker(p,xy[0],xy[1],icon));
